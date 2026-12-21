@@ -1,0 +1,7 @@
+fpga/build/
+mcu/build/
+mcu/target/
+*.key
+*_s32.bin
+*_plain.bin
+__pycache__/

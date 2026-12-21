@@ -1,0 +1,3 @@
+read_verilog -sv -Irtl rtl/pll.v rtl/clock.sv rtl/audio.sv rtl/digital.sv rtl/tx.sv rtl/rx.sv rtl/top.sv
+synth_ecp5 -top top -json build/top.json
+stat
