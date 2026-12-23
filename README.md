@@ -119,3 +119,7 @@ S32Flex+ uses work from these projects:
 - [OpenStagebox](https://github.com/OpenMixerProject/OpenStagebox) — S32 hardware details, the USB-HID bootloader flasher (`tools/s32flash.py`), the image packer (`tools/mcu_image.py`), and the udev rule.
 - [OpenAudioFPGA](https://github.com/OpenMixerProject/OpenAudioFPGA) — S32 FPGA reference used during the AES67 experiments.
 - [malarisch/AES67](https://github.com/malarisch/AES67) — AES67 VHDL core tested in earlier experiments. It is not part of the current SoundGrid-only build.
+
+Contributors:
+
+- [Freebuff](https://freebuff.com) — AI coding agent. It wrote the 5 s reset, the LED logic, the prebuilt image set, the flasher script and the documentation for S32Flex+.
