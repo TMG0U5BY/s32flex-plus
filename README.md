@@ -8,32 +8,56 @@ S32Flex+ is based on [S32flex](https://github.com/soundflex-audio/s32flex) and a
 
 Verified on the hardware revision equipped with Lattice ECP5 `LFE5U-25F`, GigaDevice `GD32F303`, and 2x `KSZ8081` Ethernet PHYs. Other hardware revisions are untested.
 
-## Install on an S32 (prebuilt images)
+## Install on an S32
 
-`prebuilt/` holds the ready-to-flash SoundGrid images:
+This installs S32Flex+ on a Behringer S32. It writes two images from `prebuilt/` into the box:
 
-- `s32flex_fpga.bit` — FPGA bitstream (port A and port B are SoundGrid / LAG ports).
-- `s32flex_mcubin.bin` — MCU image.
+- `s32flex_fpga.bit` — FPGA image. It runs the SoundGrid audio and the network ports A and B.
+- `s32flex_mcubin.bin` — MCU image. It runs the controls, the LEDs and the 5 s reset.
 
-Steps on macOS or Linux (needs `python3`; on macOS also `python3 -m pip install hidapi`):
+You need:
 
-1. Unplug power from the S32. Keep the network cables connected as you like.
-2. Plug the USB cable into the S32.
-3. Apply power while USB is plugged in. The box stays in the bootloader (`1397:00f7`).
-4. Run:
+- A Mac or Linux computer.
+- A USB cable.
+- Python 3 (`python3`). On macOS, also run `python3 -m pip install hidapi`.
 
-   ```bash
-   ./flash.sh list      # must show the device
-   ./flash.sh install   # write FPGA, write MCU, start
-   ```
+Install steps:
 
-5. Power-cycle the box. It starts the SoundGrid app.
+1. Remove the power from the S32. Keep the network cables as they are.
+2. Connect the USB cable between the S32 and the computer.
+3. Apply power to the S32. The box sees USB first and stops in bootloader mode. It does not start the normal firmware in this mode.
+4. Open a terminal in this folder.
+5. Run `./flash.sh list`. The output must show `1397:00f7`. If it does not, check the USB cable and power-cycle the box.
+6. Run `./flash.sh install`. It writes the FPGA image, writes the MCU image, and starts the box. This takes about 25 s. Do not remove USB or power while it runs.
+7. Remove and re-apply power to the S32. The box now runs S32Flex+.
+8. Look at the LEDs: port A is green when port A has a link, and red when it has no link.
 
-`./flash.sh fpga` and `./flash.sh mcu` write one image only. `./flash.sh start` leaves the bootloader. The images are checked against `prebuilt/SHA256SUMS` before a write.
+The script checks both images against `prebuilt/SHA256SUMS` before it writes.
 
-The stock bootloader cannot be overwritten. To go back to the Behringer firmware, run the stock Behringer S32 firmware 3.1 update while the box is in bootloader mode.
+If the write stops with an error, put the box in bootloader mode again (steps 1 to 3) and run `./flash.sh install` again.
 
-On Linux, add `tools/99-behringer-update.rules` (from OpenStagebox) to get access to the HID device without root, or run the commands once as root.
+To go back to the Behringer firmware, run the stock Behringer S32 firmware 3.1 update while the box is in bootloader mode. The bootloader cannot be overwritten, so this always works.
+
+On Linux, copy `tools/99-behringer-update.rules` to `/etc/udev/rules.d/` and reload udev to use the box without root. Or run the commands once as root.
+
+Other script actions: `./flash.sh fpga` writes only the FPGA image, `./flash.sh mcu` writes only the MCU image, and `./flash.sh start` leaves bootloader mode.
+
+### Let an AI agent do the install
+
+Copy the prompt below into your AI agent (for example Freebuff, Claude Code or Codex). The agent then runs the install and tells you when to touch the box.
+
+````text
+Install S32Flex+ on my Behringer S32. Work only in this repository folder.
+
+1. Check that `python3` is available. On macOS, run `python3 -c "import hid"`. If it fails, run `python3 -m pip install hidapi`.
+2. Ask me to remove power from the S32, connect USB, and then apply power. This puts the box in bootloader mode (USB ID 1397:00f7). Wait for my answer.
+3. Run `./flash.sh list`. It must show 1397:00f7. If it does not, ask me to check the USB cable and power-cycle the box, then try again.
+4. Run `./flash.sh install`. It writes prebuilt/s32flex_fpga.bit and prebuilt/s32flex_mcubin.bin, then starts the box. It takes about 25 s. Tell me not to remove USB or power during the write.
+5. When it finishes, ask me to power-cycle the S32.
+6. After the box starts, tell me what to check: port A LED green = link, red = no link; port B LED green flash = traffic; hold Mute All for 5 s = box resets.
+
+Do not change files. Only run ./flash.sh commands and the python3 check. If an image checksum check fails, stop and tell me. Do not run git commands or push.
+````
 
 ### Behaviour of the MCU image
 
