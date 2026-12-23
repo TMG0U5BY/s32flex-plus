@@ -10,6 +10,9 @@
 
 use crate::regs::*;
 use core::sync::atomic::{AtomicU32, Ordering};
+
+/// Set while a remote identify request is active (all four LEDs on).
+static IDENTIFY_LED: AtomicU32 = AtomicU32::new(0);
 use s32_core::app::{Board, MuteState};
 use s32_core::preamp::IMAGE_BYTES;
 use soundflex_protocol::eth::Mac;
@@ -24,6 +27,7 @@ const PB0_PREAMP_B1_CS: u32 = 1 << 0;
 const PB1_LATCH_A: u32 = 1 << 1;
 const PB9_LATCH_B: u32 = 1 << 9;
 const PB10_RELAY_EN: u32 = 1 << 10;
+const PB11_MUTE_BTN: u32 = 1 << 11;
 const PB12_DAC_CS: u32 = 1 << 12;
 const PB13_AUX_SCK: u32 = 1 << 13;
 const PB15_AUX_MOSI: u32 = 1 << 15;
@@ -179,6 +183,32 @@ pub fn con_getc() -> Option<u8> {
     {
         None
     }
+}
+
+/// True while the front-panel Mute All button (`PB11`, active low) is held.
+pub fn mute_button_down() -> bool {
+    (r32(GPIOB + IDR) & PB11_MUTE_BTN) == 0
+}
+
+/// Status LEDs (two bicolor AES50 SYNC LEDs):
+/// - Port A: PC9 (bit 0) green = link up, PC8 (bit 1) red = link down.
+/// - Port B: PC7 (bit 2) green = activity blink, PC6 (bit 3) red = off.
+/// Identify overrides all four LEDs.
+pub fn status_leds(a_up: bool, b_activity: bool) {
+    if IDENTIFY_LED.load(Ordering::Relaxed) != 0 {
+        leds(0xF);
+        return;
+    }
+    let mut m = 0u32;
+    if a_up {
+        m |= 1;
+    } else {
+        m |= 2;
+    }
+    if b_activity {
+        m |= 4;
+    }
+    leds(m);
 }
 
 /// Drive the 4 status LEDs on `PC9..PC6` (bit 0 = PC9 .. bit 3 = PC6).
@@ -359,7 +389,10 @@ impl Board for S32Board {
     }
 
     fn set_identify(&mut self, on: bool) {
-        leds(if on { 0xF } else { 1 });
+        IDENTIFY_LED.store(u32::from(on), Ordering::Relaxed);
+        if on {
+            leds(0xF);
+        }
     }
 
     fn feed_watchdog(&mut self) {

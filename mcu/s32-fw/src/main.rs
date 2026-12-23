@@ -82,9 +82,44 @@ pub extern "C" fn s32_main() -> ! {
     app.init(DsproS32::new(mac), mac, &mut fpga, &mut b);
     board::iwdg_start(IWDG_RELOAD);
 
+    let mut btn_down = false;
+    let mut btn_since = 0u32;
+    let mut last_led = 0u32;
+    let mut last_traffic = 0u32;
+    let mut activity_until = 0u32;
     loop {
         app.poll(&mut fpga, &mut b);
         console_poll(app, &mut fpga, mac);
+
+        // Hold Mute All (PB11) for 5 s to reset the box.
+        if board::mute_button_down() {
+            if !btn_down {
+                btn_down = true;
+                btn_since = board::millis();
+            } else if board::millis().wrapping_sub(btn_since) >= 5000 {
+                board::con_puts("reset\n");
+                board::delay_ms(20);
+                board::system_reset();
+            }
+        } else {
+            btn_down = false;
+        }
+
+        // Status LEDs: port A green = link up, red = link down; port B = activity.
+        let now = board::millis();
+        if now.wrapping_sub(last_led) >= 30 {
+            last_led = now;
+            let links = fpga.link_status();
+            let traffic = fpga.bus.read32(REG_CNT_RX_ACC)
+                .wrapping_add(fpga.bus.read32(REG_CNT_RX_REJ))
+                .wrapping_add(app.stats.rx_frames);
+            if traffic != last_traffic {
+                last_traffic = traffic;
+                activity_until = now.wrapping_add(100);
+            }
+            let active = activity_until.wrapping_sub(now) < 0x8000_0000;
+            board::status_leds(links.a_up, active);
+        }
     }
 }
 
