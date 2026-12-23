@@ -120,6 +120,3 @@ S32Flex+ uses work from these projects:
 - [OpenAudioFPGA](https://github.com/OpenMixerProject/OpenAudioFPGA) — S32 FPGA reference used during the AES67 experiments.
 - [malarisch/AES67](https://github.com/malarisch/AES67) — AES67 VHDL core tested in earlier experiments. It is not part of the current SoundGrid-only build.
 
-Contributors:
-
-- [Freebuff](https://freebuff.com) — AI coding agent. It wrote the 5 s reset, the LED logic, the prebuilt image set, the flasher script and the documentation for S32Flex+.
