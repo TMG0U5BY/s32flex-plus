@@ -4,15 +4,22 @@ Open-source SoundGrid FPGA and MCU firmware for the Behringer S32 stagebox.
 
 S32Flex+ is based on [S32flex](https://github.com/soundflex-audio/s32flex) and adds features on top of it (5 s Mute All reset, link and activity LEDs, prebuilt images and flasher).
 
+## Current status: SoundGrid only
+
+S32Flex+ currently runs **SoundGrid only**. Both network ports (port A and port B) are SoundGrid ports.
+It does not run AES67, AES50, Dante or any other audio protocol at this time.
+The AES67 code from earlier work is not in this build and is not enabled.
+More features are planned for future versions.
+
 ## Hardware
 
 Verified on the hardware revision equipped with Lattice ECP5 `LFE5U-25F`, GigaDevice `GD32F303`, and 2x `KSZ8081` Ethernet PHYs. Other hardware revisions are untested.
 
 ## Install on an S32
 
-This installs S32Flex+ on a Behringer S32. It writes two images from `prebuilt/` into the box:
+This installs S32Flex+ (SoundGrid only) on a Behringer S32. It writes two images from `prebuilt/` into the box:
 
-- `s32flex_fpga.bit` — FPGA image. It runs the SoundGrid audio and the network ports A and B.
+- `s32flex_fpga.bit` — FPGA image. It runs the SoundGrid audio and the SoundGrid network ports A and B.
 - `s32flex_mcubin.bin` — MCU image. It runs the controls, the LEDs and the 5 s reset.
 
 You need:
