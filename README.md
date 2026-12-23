@@ -1,6 +1,8 @@
-# S32flex
+# S32Flex+
 
 Open-source SoundGrid FPGA and MCU firmware for the Behringer S32 stagebox.
+
+S32Flex+ is based on [S32flex](https://github.com/soundflex-audio/s32flex) and adds features on top of it (5 s Mute All reset, link and activity LEDs, prebuilt images and flasher).
 
 ## Hardware
 
@@ -86,5 +88,10 @@ GPL-3.0-only ([LICENSE](LICENSE)).
 
 ## Credit
 
-- [SoundFlex](https://github.com/soundflex-audio/soundflex)
-- [OpenStagebox](https://github.com/OpenMixerProject/OpenStagebox)
+S32Flex+ uses work from these projects:
+
+- [WavesProtocol](https://github.com/shaneyake/WavesProtocol) — original reverse engineering of the Waves SoundGrid Layer-2 protocol.
+- [SoundFlex](https://github.com/soundflex-audio/soundflex) — Rust SoundGrid protocol library used by the MCU firmware.
+- [OpenStagebox](https://github.com/OpenMixerProject/OpenStagebox) — S32 hardware details, the USB-HID bootloader flasher (`tools/s32flash.py`), the image packer (`tools/mcu_image.py`), and the udev rule.
+- [OpenAudioFPGA](https://github.com/OpenMixerProject/OpenAudioFPGA) — S32 FPGA reference used during the AES67 experiments.
+- [malarisch/AES67](https://github.com/malarisch/AES67) — AES67 VHDL core tested in earlier experiments. It is not part of the current SoundGrid-only build.
