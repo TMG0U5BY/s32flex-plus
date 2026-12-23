@@ -74,7 +74,7 @@ Do not change files. Only run ./flash.sh commands and the python3 check. If an i
 - Remote identify lights all four LEDs.
 - Port B is a SoundGrid switch port (LAG member). With both links up, the box probes for a loop and falls back to single-port operation on a plain switch.
 
-The LED pin-to-colour map comes from the stock firmware table. It is not yet confirmed on hardware.
+The LED colours and the 5 s Mute All reset were confirmed on two S32 units on hardware.
 
 ## Layout
 
