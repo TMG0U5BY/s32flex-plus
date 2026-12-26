@@ -145,6 +145,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "s32-boot"
+version = "0.1.0"
+
+[[package]]
 name = "s32-core"
 version = "0.1.0"
 dependencies = [
@@ -162,6 +166,14 @@ dependencies = [
  "stm32-usbd",
  "usb-device",
  "usbd-serial",
+]
+
+[[package]]
+name = "s32-loader"
+version = "0.1.0"
+dependencies = [
+ "cortex-m",
+ "s32-boot",
 ]
 
 [[package]]

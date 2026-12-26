@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 function automatic [31:0] crc2(input [31:0] crc, input [1:0] pair);
  reg [31:0] mid;
  begin

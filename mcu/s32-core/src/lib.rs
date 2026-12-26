@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! `no_std`, zero-alloc SoundGrid control-plane core for Behringer S32.
 
 #![no_std]

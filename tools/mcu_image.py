@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 """Pack a raw GD32F303 application into a Behringer/Midas MCU update image.
 
 The on-wire ("cipher") image is the app padded to whole 2 KB flash blocks
@@ -62,15 +63,15 @@ def xor_mask(data: bytes, key: bytes) -> bytes:
     return bytes(b ^ key[(i % BLOCK) % len(key)] for i, b in enumerate(data))
 
 
-def build_plain(app: bytes, tag: bytes) -> bytes:
+def build_plain(app: bytes, tag: bytes, base: int = APP_BASE) -> bytes:
     if len(app) > MAX_IMAGE:
         sys.exit(f"app is {len(app):#x} bytes, exceeds the app area {MAX_IMAGE:#x}")
     size = (len(app) + BLOCK - 1) // BLOCK * BLOCK
     sp, reset = struct.unpack_from("<II", app, 0)
     if sp >> 24 != 0x20:
         sys.exit(f"sanity: SP={sp:#010x} is not in SRAM (0x20xxxxxx)")
-    if not APP_BASE <= reset < APP_BASE + len(app):
-        sys.exit(f"sanity: Reset={reset:#010x} not inside the app image")
+    if not base <= reset < base + len(app):
+        sys.exit(f"sanity: Reset={reset:#010x} not inside the app image at {base:#010x}")
     if len(tag) < 4:
         tag = tag.ljust(4, b" ")   # stock tags "S32 "/"S16 "/"SDX " are 3+space
     if len(tag) != 4:
@@ -95,7 +96,7 @@ def cmd_pack(a):
     if not key:
         sys.exit(f"{a.key}: empty key")
     tag = a.tag.encode("latin-1").ljust(4, b" ")
-    plain = build_plain(app, tag)
+    plain = build_plain(app, tag, int(a.base, 0))
     cipher = xor_mask(plain, key)
 
     # round-trip: decode must reproduce the plain image and its CRC must verify
@@ -143,6 +144,7 @@ def main():
     sp = sub.add_parser("pack"); sp.set_defaults(fn=cmd_pack)
     sp.add_argument("app"); sp.add_argument("key"); sp.add_argument("out")
     sp.add_argument("--tag", default="S32 "); sp.add_argument("--plain")
+    sp.add_argument("--base", default=str(APP_BASE), help="slot base address the app is linked at (default: 0x08002000)")
 
     sv = sub.add_parser("verify"); sv.set_defaults(fn=cmd_verify)
     sv.add_argument("image")

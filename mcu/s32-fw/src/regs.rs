@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Minimal volatile MMIO helpers and GD32F303 / STM32F103 peripheral addresses (RM0008).
 
 #[inline(always)]

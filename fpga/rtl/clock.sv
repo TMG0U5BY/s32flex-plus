@@ -1,8 +1,10 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 // 49.152 MHz audio domain time base: 64-bit free-running PLL_OUT counter,
 // coherent 64-bit Gray CDC to 50 MHz net domain, and exact ST_LOAD phase jam.
 module media_time(
  input aud,
  input net,
+ input dbl_net,
  input load_req,
  input [63:0] load_tick,
  input [31:0] load_val,
@@ -11,24 +13,34 @@ module media_time(
  output reg [31:0] now,
  output reg tick,
  output reg beat,
- output reg [63:0] gray64
+ output reg [63:0] gray64,
+ output reg dbl_aud
 );
  initial begin
-  phase = 0; aud_st = 0; now = 0; tick = 0; beat = 0; gray64 = 0;
+  phase = 0; aud_st = 0; now = 0; tick = 0; beat = 0; gray64 = 0; dbl_aud = 0;
  end
 
  reg [63:0] cycles = 0, code = 0;
- reg [12:0] div = 0;
+ reg [13:0] div = 0;
  reg event_bit = 0, is_beat = 0;
+ (* async_reg="true" *) reg [2:0] dbl_sync = 0;
  (* async_reg="true" *) reg [2:0] load_sync = 0;
  reg load_pending = 0;
  reg [63:0] load_tick_a = 0;
  reg [31:0] load_val_a = 0;
 
- wire [31:0] elapsed_samples =
-  cycles[41:10] - load_tick_a[41:10] - ((cycles[9:0] < load_tick_a[9:0]) ? 32'd1 : 32'd0);
+ wire last_single = (phase == 10'd1023);
+ wire last_double = (phase[8:0] == 9'd511);
+ wire sample_last = dbl_aud ? last_double : last_single;
+ wire [13:0] beat_last = dbl_aud ? 14'd9599 : 14'd4799;
+
+ // Sample period is 1024 PLL_OUT cycles at 44.1/48 kHz and 512 at 88.2/96 kHz.
+ wire [31:0] elapsed_samples = dbl_aud
+  ? (cycles[41:9] - load_tick_a[41:9] - ((cycles[8:0] < load_tick_a[8:0]) ? 32'd1 : 32'd0))
+  : (cycles[41:10] - load_tick_a[41:10] - ((cycles[9:0] < load_tick_a[9:0]) ? 32'd1 : 32'd0));
 
  always @(posedge aud) begin
+  dbl_sync <= {dbl_sync[1:0], dbl_net};
   load_sync <= {load_sync[1:0], load_req};
   if (load_sync[2] != load_sync[1]) begin
    load_pending <= 1'b1;
@@ -38,8 +50,14 @@ module media_time(
 
   cycles <= cycles + 64'd1;
   code   <= cycles ^ (cycles >> 1);
-  phase  <= phase + 10'd1;
-  if (&phase) begin
+
+  if (dbl_sync[2] != dbl_aud) begin
+   // Rate change: start the new sample period at phase 0 and restart the 100 ms beat.
+   dbl_aud <= dbl_sync[2];
+   phase   <= 10'd0;
+   div     <= 14'd0;
+  end else if (sample_last) begin
+   phase <= 10'd0;
    if (load_pending) begin
     aud_st       <= load_val_a + elapsed_samples + 32'd1;
     load_pending <= 1'b0;
@@ -47,8 +65,10 @@ module media_time(
     aud_st <= aud_st + 32'd1;
    end
    event_bit <= ~event_bit;
-   is_beat   <= (div == 13'd4799);
-   div       <= (div == 13'd4799) ? 13'd0 : (div + 13'd1);
+   is_beat   <= (div == beat_last);
+   div       <= (div == beat_last) ? 14'd0 : (div + 14'd1);
+  end else begin
+   phase <= phase + 10'd1;
   end
  end
 

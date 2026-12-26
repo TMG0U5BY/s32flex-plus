@@ -1,0 +1,17 @@
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
+[package]
+name = "s32-loader"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Behringer S32 multi-mode boot loader (GD32F303, internal slot blocks 4..11)."
+
+[[bin]]
+name = "s32-loader"
+test = false
+bench = false
+
+[dependencies]
+s32-boot = { path = "../s32-boot" }
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }

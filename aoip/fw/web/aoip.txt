@@ -1,0 +1,40 @@
+/* Copyright (c) 2026 Rieger Gergő and the OpenStagebox contributors */
+/* What only this firmware has of the web page of the SD16 (../../base/web, put in by its pack_page.py): each part stands
+   where the page says {{its name}}. Here: the label of the firmware, the clock of the network, the latency, and the side panel
+   with the 16 outputs and the transmit flows. What it reads is in ../web_state.h. Everything else of the page is common to all
+   firmwares of the SD16, and so is its look. */
+
+/* Style. A source is a name without spaces, up to 63 characters: it breaks where the panel ends. Its state before it does not. */
+{{side_style}}
+#e span{white-space:nowrap}
+#e td+td{word-break:break-all}
+
+/* Script. The status line: the lamp that says what runs while nothing is locked. The label comes from the unit (../version.h). */
+{{label}}
+S.label
+
+/* Rows of the tables of the status block. Address, rate, latency, names and "preferred" are set in the controller, not here, and are lost with
+   the power. The common row Switch has the position at power-up, "Switch gives" what that stands for (../device.h). The rate is in the common status line. */
+{{given}}
+['itself','DHCP','controller','OUT switch'][S.address&3]+(S.address>3?', that of the OUT switch is taken':'')
+{{network_rows}}
+'Name',m.name,
+{{reserve}}
+'Reserve, ms',r(m.reserve)+', least '+r(m.worst),
+'Latency',m.latency+' ms, in use '+(S.behind*1e3/S.rate).toFixed(1),
+'Settings','until power-off',
+'Switch gives',['automatic address, 48 kHz','automatic address, 96 kHz','fixed address, 96 kHz'][m.switch],
+{{clock_rows}}
+'Preferred',S.preferred?'yes':'no',
+'Role',['searching','follower','follower','leader'][S.clock],
+'Leader',S.clock?m.leader.map(x=>x.toString(16).padStart(2,0)).join(':'):'none',
+'Offset',S.offset/1e3+' us',
+'Drift',m.drift/1e3+' ppm',
+'Path',m.delay/1e3+' us',
+
+/* The side panel: what each output is subscribed to and how far that has come (enum rx_state), then where our inputs go. The
+   sources are names given by other units: append() takes them as text, never as HTML. */
+{{patch}}
+;let e=await(await G('/e')).json(),f=e.slots.flatMap((n,i)=>n?[n+' ch',e.to.slice(4*i,4*i+4).join('.')+', '+e.size[i]+' samples']:[]);
+$('o').innerHTML='<table id=e><caption>Outputs'+S.state.map((s,i)=>`<tr><th>${i+1}<td><span class=${s%3==1?'c':'d'}>${['free','not found','asking','plays','refused'][s]}</span><td>`).join('')+'</table>'+T('Sent to',...f[0]?f:['Nobody','']);
+m.from.map((x,i)=>$('e').rows[i].cells[2].append(x))

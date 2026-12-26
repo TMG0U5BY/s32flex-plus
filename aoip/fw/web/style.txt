@@ -1,0 +1,90 @@
+/* Copyright (c) 2026 Rieger Gergő and the OpenStagebox contributors */
+/* How the web page looks (page.txt): the front panel of the box. Sockets, LED chains and screws are drawn with gradients, so that the
+   page needs no picture. Everything is drawn in fixed sizes for a window of 1180 x 820 (820 wide upright, 390 wide on a telephone);
+   script.txt scales the whole page to the window. --l and --p of a channel are its level and its peak on the LED chain, 0 to 1.
+   .i, .o and .a are the sockets of an input, an output and a digital output; #e is the table of the side panel. */
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{display:flex;min-height:100%;background:#000;color:#eee;font:14px/1.25 "Avenir Next Condensed",system-ui;--a:#fb3;--r:#e2281b;--m:ui-monospace,Menlo,monospace;--z:linear-gradient(to top,#3be35e 56.4%,#ffc832 0 87%,#f43 0);--n:#000 0 3px,#444 3.5px 4.5px,#0000 5px;--b:#222 0 50%,#000 52% 59%;--t:linear-gradient(#282828,#1a1a1a)}
+body{display:grid;gap:8px;width:390px;margin:auto;padding:10px}
+button{font:inherit;color:inherit;border:0;padding:0;touch-action:manipulation;-webkit-user-select:none;-webkit-touch-callout:none}
+header,#m,#c{border-radius:5px;background:var(--t);box-shadow:inset 0 1px #fff3}
+header,#c,.k{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+header{padding:4px 8px}
+h1{padding:0 8px;font-size:26px;font-style:italic;font-weight:800}
+h2,caption,#w,.g b,#c button,#h{font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+#w{flex:1 1 260px;display:flex;flex-wrap:wrap;gap:4px 14px;white-space:nowrap}
+#w>:before{content:"\25cf  ";color:#3be35e}
+#w .f:before{color:#f43}
+header button{width:84px}
+header button,.k button{height:52px;border-radius:4px;font-size:15px;background:linear-gradient(#444,#2a2a2a);box-shadow:0 0 0 2px #000,inset 0 1px #fff4}
+button:disabled,.x .z>*,.x .g{opacity:.4}
+#m{display:grid;gap:5px;padding:6px;overflow:auto;align-content:start}
+#g{display:contents}
+.g{display:grid;grid-template-columns:repeat(4,1fr)}
+h2{grid-column:1/-1;font-size:11px}
+small{font-size:10px}
+h2 small{display:block;font-weight:400;text-transform:none}
+.g button{display:grid;grid-template:14px 52px 21px 17px 10px/52px 10px;gap:3px 8px;justify-content:center;white-space:nowrap;background:none}
+.g button:before{content:"";grid-area:2/1;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 31% 42%,var(--n)),radial-gradient(circle at 69% 42%,var(--n)),radial-gradient(circle at 50% 72%,var(--n)),radial-gradient(circle,var(--b),#ccc 61% 64%,#777 66% 69%,#111 71%)}
+.o,.a{--n:#eee 0 2.5px,#000 3px 4px,#0000 4.5px;--b:#000 0 48%,#333 50% 58%}
+.g [aria-pressed=true]:before{box-shadow:0 0 0 2px #ade,0 0 14px 3px #4bf}
+.g b{grid-area:1/1;justify-self:start;font-size:12px}
+.i b:before{content:"In "}
+.o b:before{content:"Out "}
+.a b:before{content:"AES "}
+.i em{grid-area:1/1/2/3;justify-self:end;padding:0 3px;border-radius:2px;font:700 9px/14px system-ui;color:#caa;background:#311}
+.v em{color:#fff;background:var(--r);box-shadow:0 0 9px #f43}
+i{grid-area:2/2/5;position:relative;--k:6.25%;background:linear-gradient(#000d 0 0),var(--z);mask:repeating-linear-gradient(to top,#000 0 4px,#0000 0 6px)}
+u,s{position:absolute;inset:0;background:var(--z)}
+u{clip-path:inset(calc(100% - var(--l)*100%) 0 0)}
+s{clip-path:inset(calc(100% - var(--p)*100%) 0 calc(var(--p)*100% - var(--k)))}
+a,.a span,#l,#o,#c p,#q{border-radius:3px;background:#000;color:var(--a)}
+a,.g .a span{grid-area:3/1;font:700 15px/21px var(--m)}
+a small{margin-left:3px;font-weight:400}
+.g span{grid-area:4/1;justify-self:start;font-size:13px;line-height:17px;color:var(--a)}
+.g span+span{justify-self:end}
+.c span+span,#e .c{padding:0 3px;background:var(--r);color:#fff;text-transform:uppercase}
+.g button>small{grid-area:5/1/6/3;line-height:10px}
+/* The sockets of the digital outputs are smaller and have a chain of 7 LEDs. */
+.g .a{grid-template-rows:14px 37px 21px}
+.a:before{scale:.72;transform-origin:0 0}
+.a i{grid-area:2/1;justify-self:end;width:9px;--k:14.3%;mask:radial-gradient(circle closest-side,#000 80%,#0000 90%) 0 0/100% var(--k)}
+.g .a span{justify-self:stretch}
+.a a,.g .a span+span,.a button>small{display:none}
+#l,#o{padding:4px 10px;font-size:13px;line-height:16px}
+#l{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start;padding:4px 8px}
+table:last-child{grid-column:1/-1}
+#o{overflow:auto}
+table{width:100%;border-collapse:collapse}
+caption{padding:0 4px;font:700 11px/15px var(--m);color:#000;background:var(--a);text-align:left}
+td,th{padding:0 6px 0 0;vertical-align:top;text-align:left}
+th{width:80px;font-weight:400}
+th,.d,#j{color:#d92}
+#e td:last-child{width:100%}
+#e span{margin-right:6px}
+/* more for the side panel of a firmware */
+{{side_style}}
+#c{position:sticky;bottom:10px;padding:8px}
+#c p{flex:1 1 140px;align-self:stretch;padding:6px 10px;font:11px var(--m)}
+#h{display:block;font-size:17px}
+.k{flex:2 1 220px}
+#a{flex-grow:3}
+.k>*{flex:1 1 0;text-align:center;white-space:nowrap}
+#q{flex-grow:1.5;font:700 22px/52px var(--m)}
+#p{flex-grow:2;touch-action:none;background:linear-gradient(var(--r) 0 0) 0/var(--h,0%) 100% no-repeat,linear-gradient(#522,#311)}
+#p.v{background:radial-gradient(var(--r),#b21);box-shadow:0 0 0 2px #000,0 0 18px #f43}
+.k [aria-pressed=true]{background:var(--a);color:#000}
+@media(min-width:700px){
+body{width:820px}
+#m{padding:6px 28px;background:radial-gradient(circle at 14px 22px,#000 0 5px,#666 5.5px 7px,#0000 7.5px) 0 0/calc(100% - 28px) calc(100% - 44px),var(--t)}
+.g{grid-template-columns:repeat(8,1fr)}
+h2{grid-area:1/5/2/-1;align-self:center;padding-left:17px}
+#l{grid-template-columns:repeat(4,1fr)}
+#o{height:350px}
+}
+@media(min-width:1000px){
+body{width:1180px;grid-template:60px 1fr 68px/1fr 264px}
+header,#c{grid-column:1/-1}
+#o{height:auto}
+}

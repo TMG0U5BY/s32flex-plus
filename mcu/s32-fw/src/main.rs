@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Behringer S32 (GD32F303) SoundGrid MCU firmware.
 //! Identity: DSPro StageGrid 4000 v2.
 
@@ -72,7 +73,7 @@ pub extern "C" fn s32_main() -> ! {
     }
     fpga.release_converters();
     board::delay_ms(250);
-    board::converters_init();
+    board::converters_init(false);
     fpga.scan_phys();
 
     let mac = board::uid_mac();

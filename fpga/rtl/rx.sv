@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 // RMII ingress with per-port RX enable gate, CRS_DV dribble tolerance, post-FCS commit,
 // and 64-bit PLL_OUT Gray timestamp latched at SFD.
 module ingress(

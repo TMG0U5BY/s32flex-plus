@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Staggered +48 V phantom power queue.
 //!
 //! The SoundGrid side may switch all 32 channels in one frame (DSPro `Cmd 0x02`, no

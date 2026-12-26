@@ -1,129 +1,95 @@
 # S32Flex+
 
-Open-source SoundGrid FPGA and MCU firmware for the Behringer S32 stagebox.
+S32Flex+ is an all-in-one firmware for the Behringer S32 stagebox. It contains
+**SoundGrid** and **AoIP** in one dual-protocol layout, selected at power-on.
+Both modes support **48 kHz and 96 kHz**.
 
-S32Flex+ is based on [S32flex](https://github.com/soundflex-audio/s32flex) and adds features on top of it (5 s Mute All reset, link and activity LEDs, prebuilt images and flasher).
+S32Flex+ is based on [S32flex](https://github.com/soundflex-audio/s32flex) and adds
+the dual-protocol loader, 5 s Mute All reset, link and activity LEDs, AoIP mode,
+prebuilt images and flasher.
 
-## Current status: SoundGrid only
+Copyright (c) 2026 xiaoyu and the S32Flex+ contributors. SoundGrid and the boot
+loader are GPL-3.0-only; see `LICENSE`. The AoIP mode sources in `aoip/` keep their
+PolyForm Noncommercial 1.0.0 licence; see `aoip/LICENSE.txt`.
 
-S32Flex+ currently runs **SoundGrid only**. Both network ports (port A and port B) are SoundGrid ports.
-It does not run AES67, AES50, Dante or any other audio protocol at this time.
-The AES67 code from earlier work is not in this build and is not enabled.
-More features are planned for future versions.
+## Current status
+
+One firmware set boots two modes:
+
+- **SoundGrid**: both network ports (A and B) are SoundGrid ports.
+- **AoIP**: AoIP network audio over port A, with a web page for gain, 48 V and
+  output levels.
+
+At power-on, leave **Mute All** released for SoundGrid. Hold **Mute All** for AoIP.
+The port A LED is green for SoundGrid and red for AoIP. See `docs/multiboot.md`.
+
+Tested on one S32 unit:
+
+- SoundGrid 48 kHz and 96 kHz loopback passed. All 32 inputs were checked at both
+  rates for 48 V control.
+- AoIP channel 1 loopback passed at 48 kHz and 96 kHz, with clean meters and no
+  damaged packets. Other AoIP channels and rates are not tested.
+- The loader swapped the bitstream areas in both directions and booted both modes.
+- 48 V stayed off and inputs 17-32 stayed at relay step 0 (-3 dB).
+
+Limits:
+
+- 44.1 kHz and 88.2 kHz are not supported yet. The clock path is fixed to the
+  48 kHz family.
+- ADAT is held quiet at 96 kHz. AES3 timing runs at double rate, but its
+  channel-status rate bits are not changed yet.
+- AoIP uses port A only in the tested build. Swap time and power-loss recovery
+  during a swap are not measured.
+- Not for live use. Read the safety notes in the AtSB package and keep a SoundGrid
+  restore set before flashing.
 
 ## Hardware
 
-Verified on the hardware revision equipped with Lattice ECP5 `LFE5U-25F`, GigaDevice `GD32F303`, and 2x `KSZ8081` Ethernet PHYs. Other hardware revisions are untested.
-
-## Install on an S32
-
-This installs S32Flex+ (SoundGrid only) on a Behringer S32. It writes two images from `prebuilt/` into the box:
-
-- `s32flex_fpga.bit` — FPGA image. It runs the SoundGrid audio and the SoundGrid network ports A and B.
-- `s32flex_mcubin.bin` — MCU image. It runs the controls, the LEDs and the 5 s reset.
-
-You need:
-
-- A Mac or Linux computer.
-- A USB cable.
-- Python 3 (`python3`). On macOS, also run `python3 -m pip install hidapi`.
-
-Install steps:
-
-1. Remove the power from the S32. Keep the network cables as they are.
-2. Connect the USB cable between the S32 and the computer.
-3. Apply power to the S32. The box sees USB first and stops in bootloader mode. It does not start the normal firmware in this mode.
-4. Open a terminal in this folder.
-5. Run `./flash.sh list`. The output must show `1397:00f7`. If it does not, check the USB cable and power-cycle the box.
-6. Run `./flash.sh install`. It writes the FPGA image, writes the MCU image, and starts the box. This takes about 25 s. Do not remove USB or power while it runs.
-7. Remove and re-apply power to the S32. The box now runs S32Flex+.
-8. Look at the LEDs: port A is green when port A has a link, and red when it has no link.
-
-The script checks both images against `prebuilt/SHA256SUMS` before it writes.
-
-If the write stops with an error, put the box in bootloader mode again (steps 1 to 3) and run `./flash.sh install` again.
-
-To go back to the Behringer firmware, run the stock Behringer S32 firmware 3.1 update while the box is in bootloader mode. The bootloader cannot be overwritten, so this always works.
-
-On Linux, copy `tools/99-behringer-update.rules` to `/etc/udev/rules.d/` and reload udev to use the box without root. Or run the commands once as root.
-
-Other script actions: `./flash.sh fpga` writes only the FPGA image, `./flash.sh mcu` writes only the MCU image, and `./flash.sh start` leaves bootloader mode.
-
-### Let an AI agent do the install
-
-Copy the prompt below into your AI agent (for example Freebuff, Claude Code or Codex). The agent then runs the install and tells you when to touch the box.
-
-````text
-Install S32Flex+ on my Behringer S32. Work only in this repository folder.
-
-1. Check that `python3` is available. On macOS, run `python3 -c "import hid"`. If it fails, run `python3 -m pip install hidapi`.
-2. Ask me to remove power from the S32, connect USB, and then apply power. This puts the box in bootloader mode (USB ID 1397:00f7). Wait for my answer.
-3. Run `./flash.sh list`. It must show 1397:00f7. If it does not, ask me to check the USB cable and power-cycle the box, then try again.
-4. Run `./flash.sh install`. It writes prebuilt/s32flex_fpga.bit and prebuilt/s32flex_mcubin.bin, then starts the box. It takes about 25 s. Tell me not to remove USB or power during the write.
-5. When it finishes, ask me to power-cycle the S32.
-6. After the box starts, tell me what to check: port A LED green = link, red = no link; port B LED green flash = traffic; hold Mute All for 5 s = box resets.
-
-Do not change files. Only run ./flash.sh commands and the python3 check. If an image checksum check fails, stop and tell me. Do not run git commands or push.
-````
-
-### Behaviour of the MCU image
-
-- Hold **Mute All** for 5 s: the box resets. A short press keeps the normal mute function.
-- **Port A LED** (bicolor): green = port A link is up, red = port A link is down.
-- **Port B LED** (bicolor): green flash = received traffic (100 ms pulse), red = off.
-- Remote identify lights all four LEDs.
-- Port B is a SoundGrid switch port (LAG member). With both links up, the box probes for a loop and falls back to single-port operation on a plain switch.
-
-The LED colours and the 5 s Mute All reset were confirmed on two S32 units on hardware.
+Verified on the hardware revision with Lattice ECP5 `LFE5U-25F`, GigaDevice
+`GD32F303`, and 2x `KSZ8081` Ethernet PHYs. Other hardware revisions are untested.
 
 ## Layout
 
-- `fpga/`: ECP5 RTL, integrated testbench, and Yosys / `nextpnr-ecp5` / `ecppack` build script (`run.py`).
-- `mcu/s32-core/`: Control-plane, preamp/48V, clock servo, and FPGA register logic.
-- `mcu/s32-fw/`: Bare-metal `GD32F303` firmware (`thumbv7m-none-eabi`).
-- `mcu/tools/s32_image.py`: Firmware image header CRC and XOR packer/verifier.
-- `prebuilt/`: Prebuilt FPGA bitstream and MCU image for `./flash.sh`.
-- `tools/`: `s32flash.py` (USB-HID bootloader flasher), `mcu_image.py`, and the S32 image key.
-- `flash.sh`: Flash script for the prebuilt images.
+- `fpga/`: SoundGrid ECP5 RTL, integrated testbench, and build script (`run.py`).
+- `mcu/s32-core/`: SoundGrid control-plane, preamp/48V, clock servo and FPGA registers.
+- `mcu/s32-fw/`: Bare-metal `GD32F303` SoundGrid firmware.
+- `mcu/s32-boot/`: Boot loader library (layout, image checks, sector swap, tests).
+- `mcu/s32-loader/`: Bare-metal `GD32F303` dual-protocol boot loader.
+- `aoip/`: AoIP gateware and firmware sources for the second mode.
+- `tools/`: `s32flash.py`, `multiboot_install.py`, `relink_sg.py`, `mcu_image.py`.
+- `docs/multiboot.md`: layout, build steps and hardware test notes.
+- `prebuilt/` and `flash.sh`: legacy SoundGrid-only images and flasher.
 
-## Build
+## Build and install
 
-FPGA simulation and bitstream (requires `iverilog`, `yosys`, `nextpnr-ecp5`, `ecppack`):
+The all-in-one layout uses five images: the loader, the SoundGrid MCU and bitstream,
+and the AoIP MCU and bitstream. The commands are in
+[docs/multiboot.md](docs/multiboot.md#7-host-tools-and-build). The source repository
+does not include the S32 image key or any compiled image in the AtSB export.
 
-```bash
-python fpga/run.py sim
-python fpga/run.py synth
-```
+1. Remove power from the S32, connect USB, then apply power. The box stays in the
+   stock bootloader (USB `1397:00f7`).
+2. Build the five images, then run:
+   `python3 tools/multiboot_install.py --key <key>`
+3. Unplug USB and power-cycle the box. Leave Mute All released for SoundGrid or hold
+   it for AoIP.
+4. To restore the original firmware, enter the stock bootloader and run the official
+   Behringer S32 firmware 3.1 update.
 
-MCU tests and bare-metal firmware:
+Do not remove USB or power during a write. The legacy `./flash.sh install` writes
+only the old SoundGrid-only layout from `prebuilt/`.
 
-```bash
-cd mcu
-cargo test -p s32-core
-cargo build -p s32-fw --target thumbv7m-none-eabi --release
-```
+## Licence and credit
 
-Pack the MCU image (`--key tools/s32_mcu_xorkey.bin` is the default path of `tools/s32flash.py`):
+GPL-3.0-only for the SoundGrid firmware, loader and tools. AoIP sources in `aoip/`
+are PolyForm Noncommercial 1.0.0, with MIT notice for the USB stub. See
+`LICENSES/` and `THIRD_PARTY_NOTICES.md` in AtSB.
 
-```bash
-python mcu/tools/s32_image.py pack fw.raw ../tools/s32_mcu_xorkey.bin ../prebuilt/s32flex_mcubin.bin --tag "S32 "
-```
+S32Flex+ uses work from:
 
-## Firmware Assets
-
-This repository does not include stock Behringer firmware binaries. The S32 image XOR key is in `tools/s32_mcu_xorkey.bin` so that `flash.sh` can check the MCU image header before it writes; the same key is published in OpenStagebox.
-
-## License
-
-GPL-3.0-only ([LICENSE](LICENSE)).
-
-## Credit
-
-S32Flex+ uses work from these projects:
-
-- [WavesProtocol](https://github.com/shaneyake/WavesProtocol) — original reverse engineering of the Waves SoundGrid Layer-2 protocol.
-- [SoundFlex](https://github.com/soundflex-audio/soundflex) — Rust SoundGrid protocol library used by the MCU firmware.
-- [OpenStagebox](https://github.com/OpenMixerProject/OpenStagebox) — S32 hardware details, the USB-HID bootloader flasher (`tools/s32flash.py`), the image packer (`tools/mcu_image.py`), and the udev rule.
-- [OpenAudioFPGA](https://github.com/OpenMixerProject/OpenAudioFPGA) — S32 FPGA reference used during the AES67 experiments.
-- [malarisch/AES67](https://github.com/malarisch/AES67) — AES67 VHDL core tested in earlier experiments. It is not part of the current SoundGrid-only build.
-
+- [S32flex](https://github.com/soundflex-audio/s32flex)
+- [WavesProtocol](https://github.com/shaneyake/WavesProtocol)
+- [SoundFlex](https://github.com/soundflex-audio/soundflex)
+- [OpenStagebox](https://github.com/OpenMixerProject/OpenStagebox)
+- [OpenAudioFPGA](https://github.com/OpenMixerProject/OpenAudioFPGA)
+- ATSB AoIP 0.2.0 sources and Inferno-FPGA facts

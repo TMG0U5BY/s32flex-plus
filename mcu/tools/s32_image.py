@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 """Behringer S32 MCU firmware image packer and verifier.
 
 Implements the stock S32 USB-HID bootloader image format:

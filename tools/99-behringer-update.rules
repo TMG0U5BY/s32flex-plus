@@ -1,3 +1,4 @@
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 # Allow non-root access to the S32/DL32 (and siblings) USB-HID update
 # bootloader. It enumerates when USB is plugged in at power-on, e.g.
 #   1397:00f7 "BEHRINGER S32  03.00"

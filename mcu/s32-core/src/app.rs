@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Behringer S32 SoundGrid control loop (`DSPro StageGrid 4000 v2`).
 
 use crate::fpga::{
@@ -24,6 +25,7 @@ use soundflex_protocol::tunnel::{IoControlBackend, IoControlCommand};
 pub const PREAMP_CHANNELS: usize = 32;
 pub const MAX_RX_PER_POLL: usize = 8;
 pub const UNMUTE_DELAY_MS: u32 = 500;
+const CONV_RESET_HOLD_MS: u32 = 20;
 pub const LINK_POLL_MS: u32 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +39,7 @@ pub trait Board {
     fn millis(&mut self) -> u32;
     fn preamp_write(&mut self, bank: u8, image: &[u8; preamp::IMAGE_BYTES]);
     fn set_mute(&mut self, state: MuteState);
+    fn set_rate(&mut self, _hz: u32) {}
     fn set_identify(&mut self, on: bool);
     fn feed_watchdog(&mut self);
 }
@@ -210,6 +213,8 @@ pub struct S32App {
     programmed_token: u32,
     programmed_activation: Option<(u32, u32)>,
     last_100ms_tick: u64,
+    rate_hz: u32,
+    conv_release_at: Option<u32>,
     last_link_ms: u32,
     beacon_cfg: BeaconCfg,
     unmute_since: Option<u32>,
@@ -245,6 +250,8 @@ impl S32App {
             programmed_token: 0,
             programmed_activation: None,
             last_100ms_tick: 0,
+            rate_hz: 48_000,
+            conv_release_at: None,
             last_link_ms: 0,
             beacon_cfg: BeaconCfg::OFF,
             unmute_since: None,
@@ -268,6 +275,7 @@ impl S32App {
     pub fn port_mode(&self) -> PortMode { self.mode }
     pub fn plan(&self) -> &Plan { &self.plan }
     pub fn mute_state(&self) -> MuteState { self.mute }
+    pub fn sample_rate(&self) -> u32 { self.rate_hz }
     pub fn last_rx(&self) -> &[u8] { &self.rx_buf[..usize::from(self.last_rx_len).min(MAX_FRAME)] }
 
     pub fn init<F: FpgaPort, B: Board>(&mut self, dev: DsproS32, mac: Mac, fpga: &mut F, board: &mut B) {
@@ -281,8 +289,12 @@ impl S32App {
         let st = fpga.sample_time();
         self.node.clock_mut().set_local_sample_time(now_us, st);
         self.dev = Some(dev);
+        self.rate_hz = self.node.sample_rate();
+        board.set_rate(self.rate_hz);
         self.servo = ClockServo::new();
+        self.servo.set_sample_rate(self.rate_hz);
         self.servo_master = None;
+        fpga.set_sample_rate(self.rate_hz);
         fpga.set_nco_step(self.servo.step());
         self.beacon_cfg = BeaconCfg::OFF;
         fpga.set_beacon(BeaconCfg::OFF);
@@ -382,6 +394,35 @@ impl S32App {
             };
             let ev = self.node.tick(now_us, |tx| emit.send(tx));
             self.on_event(ev, fpga);
+        }
+
+        // 2b. Clock rate changes: switch the sample period and mute the outputs
+        // until the new rate has been stable for the normal unmute delay.
+        let rate = self.node.sample_rate();
+        if rate != self.rate_hz {
+            self.rate_hz = rate;
+            board.set_rate(rate);
+            self.servo.set_sample_rate(rate);
+            // Hold the converters in reset across the clock change; release
+            // them once the new MCLK/BCLK/FSYNC are stable, then write the
+            // matching single/dual-rate setup at the unmute step.
+            fpga.hold_converters();
+            fpga.set_sample_rate(rate);
+            self.conv_release_at = Some(now_ms.wrapping_add(CONV_RESET_HOLD_MS));
+            // Keep the hardware sample counter with the SoundGrid clock engine.
+            let st = self.node.sample_time_now(now_us);
+            fpga.load_sample_time(now_tick, st);
+            self.unmute_since = Some(now_ms);
+            if self.mute != MuteState::Muted {
+                self.mute = MuteState::Muted;
+                board.set_mute(self.mute);
+            }
+        }
+        if let Some(at) = self.conv_release_at {
+            if now_ms.wrapping_sub(at) < 0x8000_0000 {
+                fpga.release_converters();
+                self.conv_release_at = None;
+            }
         }
 
         // 3. Audio-domain 100 ms ramp back to nominal in Internal mode

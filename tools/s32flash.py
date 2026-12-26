@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 """Flash an MCU application image into a Behringer S32 / Midas DL32 (GD32F303)
 through the stock USB-HID bootloader. Homebrew replacement for the MCU half of
 Behringer_S32_Firmware_3.1-20250714.exe (protocol from s32update_disasm.txt).
@@ -209,10 +210,14 @@ def open_device(wait: float):
 # --------------------------------------------------------------------------
 # image checks
 # --------------------------------------------------------------------------
-def load_and_check(path, key_path, tag, force):
+def load_and_check(path, key_path, tag, force, first_block=APP_FIRST_BLOCK):
     cipher = open(path, "rb").read()
     nblocks = len(cipher) // BLOCK
-    max_blocks = APP_LAST_BLOCK - APP_FIRST_BLOCK + 1
+    if first_block < APP_FIRST_BLOCK or first_block > APP_LAST_BLOCK:
+        sys.exit(f"first block {first_block:#x} outside the app range "
+                 f"{APP_FIRST_BLOCK}..{APP_LAST_BLOCK}")
+    max_blocks = APP_LAST_BLOCK - first_block + 1
+    base = 0x08000000 + first_block * BLOCK
     if len(cipher) % BLOCK or not 1 <= nblocks <= max_blocks:
         sys.exit(f"{path}: {len(cipher):#x} bytes - must be 1..{max_blocks} whole "
                  f"{BLOCK:#x}-byte blocks")
@@ -223,8 +228,8 @@ def load_and_check(path, key_path, tag, force):
     sp, reset = struct.unpack_from("<II", plain, 0)
     if sp >> 24 != 0x20:
         problems.append(f"SP {sp:#010x} not in SRAM")
-    if not APP_BASE <= reset < APP_BASE + len(cipher):
-        problems.append(f"Reset {reset:#010x} outside the image")
+    if not base <= reset < base + len(cipher):
+        problems.append(f"Reset {reset:#010x} outside the slot at {base:#010x}")
     img_tag = plain[mcu_image.TAG_OFF:mcu_image.TAG_OFF + 4]
     want_tag = tag.encode("latin-1").ljust(4, b" ")
     if img_tag != want_tag:
@@ -239,9 +244,10 @@ def load_and_check(path, key_path, tag, force):
         problems.append(f"header CRC stored {stored:#010x} != calc "
                         f"{calc if calc is None else hex(calc)}")
 
-    print(f"image: {path}  {len(cipher) // 1024} KB = blocks {APP_FIRST_BLOCK}.."
-          f"{APP_FIRST_BLOCK + nblocks - 1}  tag={img_tag!r} SP={sp:#010x} "
-          f"Reset={reset:#010x} crc={stored:#010x} {'OK' if not problems else 'BAD'}")
+    print(f"image: {path}  {len(cipher) // 1024} KB = blocks {first_block}.."
+          f"{first_block + nblocks - 1} (base {base:#010x})  tag={img_tag!r} "
+          f"SP={sp:#010x} Reset={reset:#010x} crc={stored:#010x} "
+          f"{'OK' if not problems else 'BAD'}")
     if problems:
         for p in problems:
             print(f"  ! {p}")
@@ -279,16 +285,16 @@ def flash_block(dev, blk, data) -> bool:
 
 
 def cmd_flash(a):
-    cipher = load_and_check(a.image, a.key, a.tag, a.force)
+    cipher = load_and_check(a.image, a.key, a.tag, a.force, a.first_block)
     dev = open_device(a.wait)
     try:
         nblocks = len(cipher) // BLOCK
         t0 = time.monotonic()
         for n in range(nblocks):
-            blk = APP_FIRST_BLOCK + n
+            blk = a.first_block + n
             addr = 0x08000000 + blk * BLOCK
             data = cipher[n * BLOCK:(n + 1) * BLOCK]
-            print(f"block {blk:3d}/{APP_FIRST_BLOCK + nblocks - 1} -> {addr:#010x} "
+            print(f"block {blk:3d}/{a.first_block + nblocks - 1} -> {addr:#010x} "
                   f"cksum {block_checksum(data):#06x} ...", end=" ", flush=True)
             if not flash_block(dev, blk, data):
                 print("FAILED")
@@ -327,16 +333,19 @@ PID_ECP5 = 0x00F7                 # stock updater sends l_fpgabin (ECP5) here,
 ECP5_IDCODES = {0x41111043: "LFE5U-25F"}
 
 
-def load_fpga_bitstream(path, force):
+def load_fpga_bitstream(path, force, first_block=FPGA_FIRST_BLOCK):
     """Return the on-flash image: 4-byte big-endian length + bitstream, as the
     stock updater writes it (_main: first block = len BE32 + 0x7FC bytes)."""
+    if not FPGA_FIRST_BLOCK <= first_block <= FPGA_LAST_BLOCK:
+        sys.exit(f"first block {first_block:#x} outside the FPGA flash range "
+                 f"{FPGA_FIRST_BLOCK:#x}..{FPGA_LAST_BLOCK:#x}")
     bit = open(path, "rb").read()
     pre = bit.find(b"\xff\xff\xbd\xb3")
     vid = bit.find(b"\xe2\x00\x00\x00", pre) if pre >= 0 else -1
     idcode = int.from_bytes(bit[vid + 4:vid + 8], "big") if vid >= 0 else None
     wire = len(bit).to_bytes(4, "big") + bit
     nblocks = -(-len(wire) // BLOCK)
-    max_blocks = FPGA_LAST_BLOCK - FPGA_FIRST_BLOCK + 1
+    max_blocks = FPGA_LAST_BLOCK - first_block + 1
     problems = []
     if pre < 0:
         problems.append("no ECP5 preamble FFFFBDB3")
@@ -345,8 +354,8 @@ def load_fpga_bitstream(path, force):
                         + "/".join(f"{k:#010x} ({v})" for k, v in ECP5_IDCODES.items()))
     if nblocks > max_blocks:
         problems.append(f"{len(wire):#x} bytes exceed {max_blocks} blocks")
-    print(f"bitstream: {path}  {len(bit)} bytes = blocks {FPGA_FIRST_BLOCK:#x}.."
-          f"{FPGA_FIRST_BLOCK + nblocks - 1:#x}  IDCODE "
+    print(f"bitstream: {path}  {len(bit)} bytes = blocks {first_block:#x}.."
+          f"{first_block + nblocks - 1:#x}  IDCODE "
           f"{'-' if idcode is None else f'{idcode:#010x}'} "
           f"{ECP5_IDCODES.get(idcode, '?')}  {'OK' if not problems else 'BAD'}")
     if problems:
@@ -358,7 +367,7 @@ def load_fpga_bitstream(path, force):
 
 
 def cmd_fpga(a):
-    image = load_fpga_bitstream(a.bitstream, a.force)
+    image = load_fpga_bitstream(a.bitstream, a.force, a.first_block)
     dev = open_device(a.wait)
     try:
         if dev.pid != PID_ECP5 and not a.force:
@@ -369,9 +378,10 @@ def cmd_fpga(a):
         nblocks = len(image) // BLOCK
         t0 = time.monotonic()
         for n in range(nblocks):
-            blk = FPGA_FIRST_BLOCK + n
+            blk = a.first_block + n
             data = image[n * BLOCK:(n + 1) * BLOCK]
-            print(f"block {blk:#x}/{FPGA_FIRST_BLOCK + nblocks - 1:#x} -> spi {n * BLOCK:#08x} "
+            print(f"block {blk:#x}/{a.first_block + nblocks - 1:#x} -> spi "
+                  f"{(blk - FPGA_FIRST_BLOCK) * BLOCK:#08x} "
                   f"cksum {block_checksum(data):#06x} ...", end=" ", flush=True)
             if not flash_block(dev, blk, data):
                 print("FAILED")
@@ -420,12 +430,16 @@ def main():
             s.add_argument("--wait", type=float, default=30, help="seconds to wait for the device")
             s.add_argument("--no-go", action="store_true", help="do not send the finish command")
             s.add_argument("--force", action="store_true", help="flash even if the image checks fail")
+            s.add_argument("--first-block", type=lambda x: int(x, 0), default=APP_FIRST_BLOCK,
+                           help="target MCU block for the first image block (default 4; slots: stock 12, SoundGrid 18)")
     s = sub.add_parser("fpga", help="write an ECP5 bitstream (.bit) to the FPGA's SPI flash")
     s.set_defaults(fn=cmd_fpga)
     s.add_argument("bitstream", help="Lattice .bit (own design, or stock l_fpgabin.bin to restore)")
     s.add_argument("--wait", type=float, default=30, help="seconds to wait for the device")
     s.add_argument("--no-go", action="store_true", help="do not send the finish command")
     s.add_argument("--force", action="store_true", help="skip IDCODE / device variant checks")
+    s.add_argument("--first-block", type=lambda x: int(x, 0), default=FPGA_FIRST_BLOCK,
+                   help="first external-flash block (0x1000 = SPI offset 0; 0x10A2 = SPI offset 0x51000)")
     s = sub.add_parser("start", help="leave the updater and start the app (box powered on with USB plugged in)")
     s.set_defaults(fn=cmd_start)
     s.add_argument("--wait", type=float, default=30, help="seconds to wait for the device")

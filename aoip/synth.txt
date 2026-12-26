@@ -1,0 +1,21 @@
+# Copyright (c) 2026 S32 AoIP port contributors
+# S32 AoIP Phase 1 synthesis script for Yosys / nextpnr-ecp5.
+# Upstream ATSB AoIP modules (PolyForm Noncommercial 1.0.0) are read with the
+# S32-adapted modules from rtl/ (split rings, ECP5 primitives, SPI bridge).
+read_verilog -DSYNTHESIS \
+    -Ithird_party/atsb-aoip/rtl/eth \
+    -Ithird_party/atsb-aoip/base/sd16/rtl/eth \
+    -Irtl \
+    rtl/s32_top.v rtl/s32_regs.v rtl/s32_spi.v rtl/s32_clock.v \
+    rtl/s32_mdio_poll.v rtl/s32_mdio_init.v rtl/s32_rmii_in.v rtl/adda_s32.v \
+    rtl/audio_s32.v rtl/audio_rx_s32.v rtl/audio_tx_s32.v rtl/level_s32.v rtl/meter_s32.v \
+    rtl/input_ring.v rtl/output_ring.v \
+    third_party/atsb-aoip/rtl/eth/eth_rx.v \
+    third_party/atsb-aoip/rtl/eth/rx_filter.v \
+    third_party/atsb-aoip/rtl/eth/eth_rxq.v \
+    rtl/eth_txq.v \
+    third_party/atsb-aoip/base/sd16/rtl/audio/sample_clock.v \
+    third_party/atsb-aoip/base/sd16/rtl/audio/pll_mon.v \
+    third_party/atsb-aoip/rtl/audio/net_time.v
+synth_ecp5 -top top -json build/top.json
+stat

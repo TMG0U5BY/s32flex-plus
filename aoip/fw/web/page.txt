@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- The web page of the SD16, the same for every firmware of it: this markup, style.txt and script.txt, put together and packed by
+     pack_page.py. {{name}} in these three files is the place of a part that only some firmware has, taken from the file of that
+     firmware (pack_page.py says how); whatever else is changed here is changed for all of them. The names end in .txt because the
+     publication rules of the repository know no other type for them. The script finds its places by their id. -->
+<!-- Copyright (c) 2026 Rieger Gergő and the OpenStagebox contributors -->
+<html lang=en>
+<meta name=viewport content="width=device-width">
+<link rel=icon href=data:,>
+<title>S32</title>
+<style>
+%style.txt%
+</style>
+<header><h1>S32</h1><p id=w role=status>Connecting</p><button id=f>Identify</button><button id=y>Clear</button></header>
+<main id=m class=z><div id=g></div><div id=l></div></main>
+<div id=o class=z><table id=e></table></div>
+<section id=c class=z>
+<p><b id=h></b><span id=j></span></p>
+<div class=k id=a><button>&minus;5</button><button>&minus;1</button><output id=q></output><button>+1</button><button>+5</button></div>
+<div class=k id=b><button>Line</button><button id=p></button></div>
+<div class=k id=r><span class=d>Full scale, dBu</span><button>+18</button><button>+24</button></div>
+</section>
+<script>
+%script.txt%
+</script>

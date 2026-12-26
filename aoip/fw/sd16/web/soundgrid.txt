@@ -1,0 +1,58 @@
+/* Copyright (c) 2026 Rieger Gergő and the OpenStagebox contributors */
+/* What only the SoundGrid firmware has of the web page of the SD16 (boxes/behringer-sd16/aoip/base/web, put in by its pack_page.py): each part
+   stands where the page says {{its name}}. Here: the event log (fw/events.h), what LV1 last sent, and the fields of
+   fw/web_state.h that belong to them. Everything else of the page is common to all firmwares of the SD16. */
+
+/* Script. The event log. I_: time since the start, for the status line. */
+{{event_tags}}
+/* tag of each event kind, for the eye */
+k_=',System,Port,Clock,Clock,Error,Error,Error,Source,Clip,48 V,Error,Source,Port'.split(',');
+I_='';
+{{event_texts}}
+/* event kinds of fw/events.h, x: detail */
+K=[,
+x=>'Start, '+(x>2?'safe':'normal')+' mode',
+x=>(x>>1?'B':'A')+' link '+(x&1?'up':'down'),
+x=>O[x],
+x=>x+' kHz',
+x=>'Packets damaged',
+x=>'Output gap',
+x=>'Packets lost, stream '+(x+1),
+x=>'Silent, output '+[...Array(12).keys()].flatMap(i=>x>>i&1?i+1:[]),
+C,
+x=>C(x&15)+(x>>7?' on':' off'),
+x=>'Control frames lost',
+x=>K[8](x<<8),
+x=>(x?'B':'A')+' in use'
+];
+/* What LV1 last sent, where it differs from what is set: a note under the socket. */
+{{host_gain}}
+g=i&&S.lv1gain[n],
+{{host_48v}}
+w=i&&S.lv1p48[n],
+{{host_note}}
+c[6].textContent=i&&g>-4&&g!=S.gain[n]?'LV1 '+g+' dB':i&&w>=0&&w!=v?'LV1 48 V '+(w?'on':'off'):''
+
+/* The status line: the lamp that says what runs while nothing is locked, and the lamps behind the common ones. */
+{{label}}
+'Normal mode'
+{{status}}
+,'LV1 '+(S.lv1?'attached':'not attached'),I_
+
+/* The side panel: the event log, newest first. */
+{{events}}
+let d=new DataView(await(await G('/e')).arrayBuffer()),U=x=>d.getUint8(x),W=x=>d.getUint32(x,1),o=W(0)/6e4|0,z='';
+for(n=4;n<196;n+=8)if(x=U(n+4))z=`<tr><th>${new Date(Date.now()-W(0)+W(n)).toTimeString().slice(0,8)}<td><span class=${/E|Cl.p|4/.test(k_[x])?'c':'d'}>${k_[x]}</span><td>${K[x](U(n+5))+(U(n+6)>1?', '+U(n+6)+' times':'')+(U(n+7)?', '+U(n+7)+' s':'')}`+z;
+$('e').innerHTML='<caption>Events'+z;
+I_='Up '+(o/60|0)+' h '+o%60+' min';
+
+/* Rows of the tables of the status block. Who gave the address. */
+{{given}}
+m.lease?'DHCP':'itself'
+/* Time to spare of the four received streams: the least now, and since the last clear. */
+{{reserve}}
+'Reserve, ms',r(Math.min(...S.reserve))+', least '+r(m.worst),
+{{silence}}
+,'Source silent',(S.silence*16e3/S.rate|0)+' ms'
+{{aes_row}}
+,'Outputs 9-12',m.aes?'on':'pins off'

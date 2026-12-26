@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 module top(
  input fpgaclk,
  input PLL_OUT,
@@ -112,8 +113,10 @@ module top(
  wire [31:0] local_st, now;
  wire        tick, beat;
  wire [63:0] gray64;
+ reg         dbl = 0;
+ wire        dbl_aud;
 
- media_time media(PLL_OUT, clk, load_req, load_tick, load_val, phase, local_st, now, tick, beat, gray64);
+ media_time media(PLL_OUT, clk, dbl, load_req, load_tick, load_val, phase, local_st, now, tick, beat, gray64, dbl_aud);
 
  // 6-stage pipelined Gray64 -> binary64 decoder for MCU REG_TICK_LO / REG_TICK_HI reads
  reg [63:0] g_s0 = 0, g_s1 = 0, g_s2 = 0, g_s3 = 0, g_s4 = 0, cur_tick = 0;
@@ -127,15 +130,16 @@ module top(
   cur_tick <= g_s4   ^ (g_s4   >> 32);
  end
 
- // TDM8 converter clocks (MCLK = BCLK = 12.288 MHz, FSYNC = 48 kHz 1 BCLK before ch0 MSB)
- assign AD_BCLK = phase[1];
- assign AD_MCLK = phase[1];
- assign DA_BCLK = phase[1];
- assign DA_MCLK = phase[1];
+ // TDM8 converter clocks (MCLK = BCLK = 256 x Fs; 12.288 MHz at 48 kHz and
+ // 24.576 MHz at 96 kHz; FSYNC = Fs, high for 128 BCLK cells, 1 BCLK before ch0 MSB).
+ assign AD_BCLK = dbl_aud ? phase[0] : phase[1];
+ assign AD_MCLK = dbl_aud ? phase[0] : phase[1];
+ assign DA_BCLK = dbl_aud ? phase[0] : phase[1];
+ assign DA_MCLK = dbl_aud ? phase[0] : phase[1];
  reg fs = 0;
  always @(posedge PLL_OUT) begin
-  if (phase == 10'd1019) fs <= 1'b1;
-  if (phase == 10'd507)  fs <= 1'b0;
+  if (dbl_aud ? (phase == 10'd509) : (phase == 10'd1019)) fs <= 1'b1;
+  if (dbl_aud ? (phase == 10'd253) : (phase == 10'd507))  fs <= 1'b0;
  end
  assign AD_FSYNC = fs;
  assign DA_FSYNC = fs;
@@ -214,14 +218,14 @@ module top(
  assign DA_nRESET = enable[1];
 
  engine audio(
-  PLL_OUT, clk, phase, {AD_DATA3, AD_DATA2, AD_DATA1, AD_DATA0}, local_st, enable[1],
+  PLL_OUT, clk, phase, dbl_aud, {AD_DATA3, AD_DATA2, AD_DATA1, AD_DATA0}, local_st, enable[1],
   played[31:0], play_valid && enable[1],
   greq, gain_index, goal, delta, sreq, rd_addr[6:0], meter, snap_ack,
   ch, fp, tx_we, out_we, rendered, misses
  );
 
  outputs back(
-  PLL_OUT, phase, local_st[0], out_we, ch, rendered,
+  PLL_OUT, phase, dbl_aud, local_st[0], out_we, ch, rendered,
   {DA_DATA1, DA_DATA0}, ADAT1_TX, AES3_A_TXP, AES3_B_TXP
  );
  assign AES3_A_TXM = ~AES3_A_TXP;
@@ -312,6 +316,7 @@ module top(
    REG_GAIN_COMMIT:  begin goal <= shadow_gain; delta <= wd[23:0]; gain_index <= wd[28:24]; greq <= ~greq; end
    REG_METER_CTRL:   if (sreq == ack[1]) sreq <= ~sreq;
    REG_PHY_MDIO:     phy_ctrl <= wd[3:0];
+   REG_RATE:         dbl <= wd[0];
    default: ;
   endcase
 
@@ -331,6 +336,7 @@ module top(
    REG_ACT_CTRL:     rd <= {swap_count, 14'd0, active_bank, act_armed};
    REG_METER_CTRL:   rd <= {30'd0, ack[1], sreq};
    REG_PHY_MDIO:     rd <= {26'd0, phy_run, mdio_sync[1], phy_ctrl};
+   REG_RATE:         rd <= {31'd0, dbl};
    REG_RX_CTRL:      rd <= {16'd0, rx_ctrl_status};
    REG_RX_TS_LO:     rd <= rx_ts_lo;
    REG_RX_TS_HI:     rd <= rx_ts_hi;

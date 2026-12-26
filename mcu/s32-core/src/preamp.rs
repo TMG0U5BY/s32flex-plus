@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! S32 preamp shift-register bitmaps (two chains of 18 bytes, 16 channels each).
 //!
 //! Hardware bit mapping matches the Behringer S32 analog preamp boards: each channel

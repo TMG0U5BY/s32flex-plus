@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Stateless asymmetric per-stream TX overflow scheduler over two 100BASE-TX ports.
 //!
 //! Priority: 0-ch clock-only streams first, then configuration order. Primary port fills

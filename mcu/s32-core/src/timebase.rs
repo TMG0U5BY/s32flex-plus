@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Audio-domain time base.
 //!
 //! `NodeCore` keeps its clock in microseconds. On the S32 those microseconds are

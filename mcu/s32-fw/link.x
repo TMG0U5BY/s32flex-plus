@@ -1,18 +1,20 @@
+/* Copyright (c) 2026 xiaoyu and the S32Flex+ contributors */
 /*
- * Behringer S32 / Midas DL32 application slot (GD32F303, behind the locked
- * 8 KB USB-HID bootloader).
+ * Behringer S32 / Midas DL32 MCU application slot (GD32F303).
  *
- * FLASH: 0x08002000 .. 0x0803FFFF (bootloader blocks 4..0x7F, 248 KB).
- * RAM:   0x20000000 .. 0x2000BFFF (48 KB). .data/.bss from the bottom, the
- *        main stack from the top; Reset_Handler paints the gap with 0xA5A5A5A5.
+ * The slot base and size come from build.rs (`S32_SLOT_BASE`, `S32_SLOT_SIZE`):
+ *   normal app: base 0x08002000, size 248 KB (bootloader blocks 4..0x7F)
+ *   SoundGrid slot: base 0x08009000, size 80 KB (loader blocks 18..57)
+ * RAM: 0x20000000 .. 0x2000BFFF (48 KB). .data/.bss from the bottom, the
+ * main stack from the top; Reset_Handler paints the gap with 0xA5A5A5A5.
  *
  * The vector table is 16 + 68 words. Words 7..10 (0x1C..0x28) are the
- * Cortex-M reserved slots that tools/s32_image.py fills with the image header
+ * Cortex-M reserved slots that tools/mcu_image.py fills with the image header
  * (tag / len / crc / "byTZ"); the firmware keeps them 0.
  */
 MEMORY
 {
-    FLASH (rx)  : ORIGIN = 0x08002000, LENGTH = 248K
+    FLASH (rx)  : ORIGIN = @FLASH_ORIGIN@, LENGTH = @FLASH_LENGTH@
     RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 48K
 }
 
@@ -69,7 +71,7 @@ SECTIONS
     }
 }
 
-ASSERT(ADDR(.vector_table) == 0x08002000, "vector table must sit at the app base 0x08002000");
+ASSERT(ADDR(.vector_table) == @FLASH_ORIGIN@, "vector table must sit at the slot base");
 ASSERT(SIZEOF(.vector_table) == (16 + 68) * 4, "vector table must hold 16 + 68 entries");
-ASSERT(_app_end <= 0x08040000, "image exceeds the 248 KB app area");
+ASSERT(_app_end <= @FLASH_ORIGIN@ + @FLASH_LENGTH@, "image exceeds the MCU slot");
 ASSERT(_ebss + _min_stack <= _estack, "less than 4 KB RAM left for the stack");

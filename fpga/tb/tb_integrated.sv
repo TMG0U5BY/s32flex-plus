@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 `timescale 1ns/1ps
 
 // Functional models for Lattice ECP5 primitives in Icarus Verilog simulation
@@ -290,6 +291,7 @@ module tb_integrated;
  reg [31:0] r, r2, st0, st1, st_loaded;
  reg [63:0] tk0, tk1, rx_ts;
  reg [31:0] meters[0:67];
+ realtime rt0, rt1;
 
  task automatic check(input cond, input [255:0] msg);
   begin
@@ -534,8 +536,52 @@ module tb_integrated;
   check(aes_cs_done && aes_cs_byte0 == 8'h91, "AES3_A_TXP BMC-decoded Channel Status Byte 0 == 0x91");
   $display("PASS [9] AES3_A_TXP BMC-decoded Channel Status Byte 0 == 0x%02x verified", aes_cs_byte0);
 
+  // TEST 10: 96 kHz double-rate switch (converter clocks, sample counter, loopback audio).
+  // Use a new ADC value so the check proves live 96 kHz ADC capture, not a stale 48 kHz frame.
+  adc_val[0] = 24'h080000;
+  spi_w32(REG_RATE, 32'd1);
+  #200000; // 200 us: phase reset and new clocks settle
+  @(posedge ad_bclk); rt0 = $realtime; @(posedge ad_bclk); rt1 = $realtime;
+  check((rt1 - rt0) > 39.0 && (rt1 - rt0) < 42.0, "96k AD_BCLK period ~40.7 ns");
+  @(posedge da_bclk); rt0 = $realtime; @(posedge da_bclk); rt1 = $realtime;
+  check((rt1 - rt0) > 39.0 && (rt1 - rt0) < 42.0, "96k DA_BCLK period ~40.7 ns");
+  @(posedge ad_mclk); rt0 = $realtime; @(posedge ad_mclk); rt1 = $realtime;
+  check((rt1 - rt0) > 39.0 && (rt1 - rt0) < 42.0, "96k AD_MCLK period ~40.7 ns (24.576 MHz)");
+  @(posedge da_mclk); rt0 = $realtime; @(posedge da_mclk); rt1 = $realtime;
+  check((rt1 - rt0) > 39.0 && (rt1 - rt0) < 42.0, "96k DA_MCLK period ~40.7 ns (24.576 MHz)");
+  @(posedge ad_fsync); rt0 = $realtime; @(posedge ad_fsync); rt1 = $realtime;
+  check((rt1 - rt0) > 10200.0 && (rt1 - rt0) < 10650.0, "96k AD_FSYNC period ~10.4 us (96 kHz)");
+  @(posedge da_fsync); rt0 = $realtime; @(posedge da_fsync); rt1 = $realtime;
+  check((rt1 - rt0) > 10200.0 && (rt1 - rt0) < 10650.0, "96k DA_FSYNC period ~10.4 us (96 kHz)");
+
+  spi_r32(REG_ST_NOW, st0);
+  #1000000; // 1 ms
+  spi_r32(REG_ST_NOW, st1);
+  check((st1 - st0) >= 92 && (st1 - st0) <= 100, "96k sample counter advances ~96 per ms");
+
+  // Existing stream tables stay active: TX sends Port A -> Port B RX at 96 kHz.
+  spi_r32(REG_CNT_RX_ACC, r);
+  #2500000; // 2.5 ms for packets and jitter buffer
+  // Discard the first meter peak window, which still contains the rate-switch edge.
+  spi_w32(REG_METER_CTRL, 32'd1);
+  #45000;
+  spi_r32(REG_METER_CTRL, r);
+  #1000000; // 1 ms of stable 96 kHz audio
+  spi_w32(REG_METER_CTRL, 32'd1);
+  #45000;
+  spi_r32(REG_METER_CTRL, r);
+  check(r[0] == r[1], "96k meter snapshot ack matched");
+  spi_r32(REG_METER_BASE + 32'd0, r2);
+  check(r2 == 32'h00100000, "96k input meter[0] tracks live ADC value at +6 dB");
+  spi_r32(REG_METER_BASE + 32'd40, st_loaded);
+  check(st_loaded >= 32'h000F0000 && st_loaded <= 32'h00110000, "96k output meter[40] carries looped audio");
+  spi_r32(REG_CNT_RX_ACC, r2);
+  check(r2 > r + 8, "96k SoundGrid RX accepted audio packets");
+  check(dac_cap[0] == 24'h100000, "96k DAC output 0 carries live looped audio (0x100000)");
+  $display("PASS [10] 96 kHz clocks, sample counter, DAC output and loopback audio verified (st=%0d/ms, out=%0x)", st1 - st0, st_loaded);
+
   if (errors == 0) begin
-   $display("ALL 9 INTEGRATED FPGA TESTS PASSED");
+   $display("ALL 10 INTEGRATED FPGA TESTS PASSED");
   end else begin
    $display("INTEGRATED FPGA TESTS FAILED: %0d errors", errors);
    $fatal(1);

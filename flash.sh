@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 # Flash the prebuilt S32flex firmware into a Behringer S32 over its stock
 # USB-HID bootloader. The bootloader cannot be overwritten.
 #

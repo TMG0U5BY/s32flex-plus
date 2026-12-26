@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 // S32 FPGA-MCU SPI register map (mirrored in mcu/s32-core/src/regs.rs)
 localparam [31:0] REG_ID_MAGIC       = 32'h53333202;
 
@@ -38,6 +39,7 @@ localparam [14:0] REG_CNT_TX_LOST_A  = 15'h0020;
 localparam [14:0] REG_CNT_TX_LOST_B  = 15'h0021;
 localparam [14:0] REG_CNT_CTRL_DROP  = 15'h0022;
 localparam [14:0] REG_CNT_MISSES     = 15'h0023;
+localparam [14:0] REG_RATE           = 15'h0024;
 
 localparam [14:0] REG_TX_TABLE_BASE  = 15'h0100;
 localparam [14:0] REG_RX_TABLE_BASE  = 15'h0180;

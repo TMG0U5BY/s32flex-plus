@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Generates the Q4.20 digital trim coefficient table at compile time on the host.
 //! Matches FPGA `fp_gain` Q4.20 input directly (`0x100000` = 1.0); zero MCU runtime float.
 

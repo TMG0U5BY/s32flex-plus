@@ -1,0 +1,143 @@
+/* Copyright (c) 2026 Rieger Gergő and the OpenStagebox contributors */
+/* What the web page does (page.txt). It reads fw/web_state.h of the firmware that it is packed for and sends the requests of
+   fw/web_api.h of the sd16 target; the fields used here are those that every firmware has, the others are read in the parts of
+   that firmware, {{name}}. All lines are joined by pack_page.py: each statement ends with a semicolon, and there are no line
+   comments. Short names, because every byte counts. */
+$=i=>document.getElementById(i);
+/* H: peak hold; Q: changes not yet confirmed, path: value; N: selected channel, 0-31 inputs, 32-47 outputs 1-16;
+   M: message of a refused change; Y: time of the last answer; Z: the press that is going on may switch 48 V off */
+H=[];Q={};N=y=M=X=J=t=Y=I=0;Z=1;
+NI=32;NO=16;CN=NI+NO;
+C=n=>n<NI?'Input '+(n+1):'Output '+(n-NI+1);
+/* level of channel n */
+U=n=>[...S.in,...S.out][n];
+O=['no master','locked','synchronising','master'];
+{{event_tags}}
+/* place of a level on a chain of n LEDs, 0 to 1: the steps get closer towards 0 dBFS, as on a console */
+q=(x,n)=>Math.round((1-(Math.min(-x,60)/60)**.7)*n)/n;
+{{event_texts}}
+B=[];
+for(let n=0;n<CN;n++){
+let b=document.createElement('button');
+if(n%8<1){G=document.createElement('div');G.className='g';$('g').append(G)}
+G.append(b);
+B.push(b);
+b.innerHTML=`<i><u></u><s></s></i><b>${n<NI?n+1:n-NI+1}</b><em>${n<NI?'48V':''}</em><a></a><span></span><span></span><small></small>`;
+b.onclick=_=>{V();Z=1;N=n;D()}
+}
+/* what a control shows: the change on its way, else the state */
+A=(k,v)=>Q[k]??v;
+E=(k,v)=>{Q[k]=v;M='';D();clearTimeout(t);J&&F()};
+R=n=>A(`/gain/${n+1}/`,S.gain[n]);
+D=_=>{
+let L=S.locked||X;
+B.forEach((b,n)=>{
+let i=n<NI,l=U(n),c=b.children,h=H[n]=Math.max(l,H[n]??-94),{{host_gain}}v=i&&S.p48[n],{{host_48v}}k=16;
+b.className=(i?'i':'o')+(v?' v':'')+(h?'':' c');
+b.ariaPressed=n==N;
+b.style.cssText=`--l:${q(l,k)};--p:${q(h,k)}`;
+c[3].innerHTML=i?R(n)+'<small>dB':'+'+A(`/out/${n-NI+1}/`,S.ref[n-NI])+'<small>dBu';
+c[4].textContent=l<-90?'-':l;
+c[5].textContent=h<-90?'':h?'pk '+h:'clip';
+{{host_note}}
+});
+let i=N<NI,l=U(N),v=i&&S.p48[N];
+$('h').textContent=C(N);
+$('j').textContent=l<-90?'No signal':l+' dBFS';
+$('q').textContent=i?R(N)+' dB':'';
+p.textContent=i?(v?'48 V on, tap for off':S.locked?'48 V locked':'Hold 2 s for 48 V'):'';
+p.className=v?'v':'';
+$('a').hidden=$('b').hidden=!i;
+$('r').hidden=i;
+document.querySelectorAll('#c button').forEach(b=>b.disabled=i?L:X);
+[18,24].forEach((x,k)=>$('r').children[k+1].ariaPressed=!i&&A(`/out/${N-NI+1}/`,S.ref[N-NI])==x);
+$('f').disabled=$('y').disabled=X;
+/* a fault is a text in brackets: it gets the class f, a red lamp */
+$('w').innerHTML=[X&&['No answer, old values'],M&&[M],S.clock%2<1&&[O[S.clock]],S.identify&&'Port LEDs blink',S.safe?['Safe mode, gain and 48 V locked']:S.locked?['Gain and 48 V locked']:{{label}},S.rate/1e3+' kHz','Clock '+O[S.clock]{{status}}].map(x=>x?`<span class=${x.trim?0:'f'}>${x}</span>`:'').join('');
+document.body.className=X?'x':''
+};
+[-5,-1,0,1,5].forEach((d,k)=>d&&($('a').children[k].onclick=_=>{if(N<NI)E(`/gain/${N+1}/`,Math.min(60,Math.max(-3,R(N)+d)))}));
+$('b').children[0].onclick=_=>{if(N<NI)E(`/gain/${N+1}/`,0)};
+[18,24].forEach((x,k)=>$('r').children[k+1].onclick=_=>{if(N>=NI)E(`/out/${N-NI+1}/`,x)});
+$('f').onclick=_=>E('/identify','');
+$('y').onclick=_=>{H=[];y=0;E('/clear','')};
+/* 48 V: on after a press of 2 s, off with a tap. The press that switched it on ends with a click, which must not switch it off. */
+p=$('p');
+V=_=>{clearInterval(I);p.style.setProperty('--h','0%')};
+W=_=>{
+if(N>=NI)return;
+let s=Date.now();
+V();
+Z=S.p48[N];
+Z||(I=setInterval(_=>{
+let d=Date.now()-s;
+if(X||S.locked||S.p48[N]||document.hidden||Date.now()-Y>1e3)V();
+else if(d<2e3)p.style.setProperty('--h',d/20+'%');
+else{V();E(`/48v/${N+1}/`,'on?confirm=yes')}
+},40))
+};
+p.onpointerdown=e=>{if(!e.button){p.releasePointerCapture(e.pointerId);W()}};
+p.onpointerup=p.onpointerleave=p.onpointercancel=p.onblur=V;
+p.oncontextmenu=_=>false;
+p.onclick=_=>{if(N<NI&&Z&&S.p48[N])E(`/48v/${N+1}/`,'off');Z=1};
+/* a table of the status block: caption, then label and value in turn */
+T=(c,...a)=>`<table><caption>${c}`+a.map((x,i)=>(i%2?'<td>':'<tr><th>')+x).join('')+'</table>';
+/* One request at a time, as the box serves one: a change goes instead of the next look at the state, and is answered with it. */
+F=async _=>{
+J=0;
+let c=new AbortController,k=Object.keys(Q)[0],v=Q[k],w=setTimeout(_=>c.abort(),3e3),G=(u,o)=>fetch(u,{signal:c.signal,...o});
+if(k||!document.hidden)try{
+let a=await G(k?k+v:'/s',k&&{method:'PUT'});
+if(a.ok)S=await a.json();else M=`Refused (${a.status})`;
+if(Q[k]===v)delete Q[k];
+X=0;
+Y=Date.now();
+if(y++%9==0){
+/* Every ninth time, the slower things. The side panel (#o) belongs to the firmware: it fills it at {{events}}, before the details
+   are fetched, or at {{patch}}, with them. The status block (#l) is common, with rows of the firmware in its tables. */
+{{events}}
+let m=await(await G('/d')).json(),r=x=>x<255?(x*1e3/S.rate).toFixed(1):'-';
+$('l').innerHTML=T('Network',
+{{network_rows}}
+'Address',m.ip.join('.'),
+'Given by',{{given}},
+'Netmask',m.mask.join('.'),
+'Router',m.router[0]?m.router.join('.'):'none',
+...m.link.flatMap((l,n)=>['Port '+'AB'[n],l?(['','10M half','100M half',,,'10M','100M'][m.speed[n]]||'up')+(m.port==n?', in use':''):'down']),
+...m.changes==null?[]:['Change-overs',m.changes]
+)+T('Audio packets',
+{{reserve}}
+'Lost or late',m.lost,
+'Damaged',S.damaged,
+'Output gaps',S.gaps,
+'Wrong checks',m.crc
+{{silence}}
+)+T('Clock',
+'Clock',O[S.clock],
+{{clock_rows}}
+'PLL',m.pll+' Hz',
+'Cells',m.cell.join(' to '),
+'ADC link',m.adc+' errors'
+{{aes_row}}
+)+T('Box',
+'Switch',['1-8','9-16','17-24'][m.switch],
+'Preamps',S.locked?'locked':'released',
+'Rx phase',m.phase+', '+m.phases+' changes',
+'Control',m.control[0]+', lost '+m.control[1],
+'Ethernet',m.mac.map(x=>x.toString(16).padStart(2,0)).join(':')
+)+'<table><tr><th>Firmware<td>'+S.firmware+' <small>S32 port: Rieger Gerg&#337;'
+{{patch}}
+}
+D()
+}catch(x){X=1;Q={};V();globalThis.S?D():$('w').textContent='No answer'}
+clearTimeout(w);
+J=1;
+t=setTimeout(F,Object.keys(Q)[0]?0:200)
+};
+F();
+/* The page is drawn for a window of 1180 x 820, 820 wide when upright and 390 wide on a telephone (style.txt), and is scaled as a
+   whole to the window, by the smaller of width and height, so that sockets, LEDs and text keep their proportions. Not above 1.5
+   times: a larger window gets margins. Not below 0.8475 times, where keys are 44 px high: a lower window gets a shorter page, in
+   which the panel scrolls between header and control bar. */
+onresize=_=>{let w=innerWidth,h=innerHeight,l=w>999,z=Math.max(Math.min(w/(w<700?390:l?1180:820),l?h/820:2,1.5),.8475),s=document.body.style;s.zoom=z;s.height=l?Math.min(820,h/z)+'px':''};
+onresize()

@@ -1,0 +1,10 @@
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
+[package]
+name = "s32-boot"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "S32 boot loader helpers: in-place swap of two adjacent bitstream areas on SPI flash."
+
+[dependencies]

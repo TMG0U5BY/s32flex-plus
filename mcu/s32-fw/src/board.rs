@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Behringer S32 board support for GD32F303.
 //!
 //! Hardware facts implemented per GD32F303 / STM32F103 (RM0008) and S32 board pinout:
@@ -304,19 +305,24 @@ fn write_aux_device(port: u32, cs_mask: u32, bytes: &[u8]) {
     set(port, cs_mask);
 }
 
-/// Program on-board ADC/DAC control registers (CS4385 & PCM1690 TDM8 setup).
-pub fn converters_init() {
-    const SEQ: [(u32, u32, &[u8]); 7] = [
-        (GPIOC, PC4_ADC_CS, &[0x9E, 0x01, 0x8B]),
-        (GPIOB, PB12_DAC_CS, &[0x30, 0x02, 0x81]),
-        (GPIOB, PB12_DAC_CS, &[0x30, 0x03, 0xC0]),
-        (GPIOB, PB12_DAC_CS, &[0x30, 0x08, 0x00]),
-        (GPIOB, PB12_DAC_CS, &[0x30, 0x02, 0x80]),
-        (GPIOB, PB12_DAC_CS, &[0x40, 0xAD]),
-        (GPIOB, PB12_DAC_CS, &[0x41, 0x86]),
+static CONV_DBL: AtomicU32 = AtomicU32::new(0);
+
+/// Program on-board ADC/DAC control registers (CS5368, CS4385 & PCM1690 TDM8 setup).
+/// At 96 kHz the converters use dual-rate / high-speed TDM with MCLK = BCLK = 256 x Fs.
+pub fn converters_init(dbl: bool) {
+    let seq: [(u32, u32, [u8; 3]); 7] = [
+        (GPIOC, PC4_ADC_CS, [0x9E, 0x01, if dbl { 0x9B } else { 0x8B }]),
+        (GPIOB, PB12_DAC_CS, [0x30, 0x02, 0x81]),
+        (GPIOB, PB12_DAC_CS, [0x30, 0x03, if dbl { 0xC1 } else { 0xC0 }]),
+        (GPIOB, PB12_DAC_CS, [0x30, 0x08, 0x00]),
+        (GPIOB, PB12_DAC_CS, [0x30, 0x02, 0x80]),
+        (GPIOB, PB12_DAC_CS, [0x40, if dbl { 0xAE } else { 0xAD }, 0]),
+        (GPIOB, PB12_DAC_CS, [0x41, if dbl { 0x88 } else { 0x86 }, 0]),
     ];
-    for (port, cs, data) in SEQ {
-        write_aux_device(port, cs, data);
+    const LEN: [usize; 7] = [3, 3, 3, 3, 3, 2, 2];
+    for (i, (port, cs, data)) in seq.iter().enumerate() {
+        let bytes: &[u8] = if i >= 5 { &data[..2] } else { &data[..LEN[i]] };
+        write_aux_device(*port, *cs, bytes);
     }
 }
 
@@ -383,9 +389,13 @@ impl Board for S32Board {
 
     fn set_mute(&mut self, state: MuteState) {
         if state == MuteState::Running {
-            converters_init();
+            converters_init(CONV_DBL.load(Ordering::Relaxed) != 0);
         }
         mute_set(state);
+    }
+
+    fn set_rate(&mut self, hz: u32) {
+        CONV_DBL.store(u32::from(hz >= 96_000), Ordering::Relaxed);
     }
 
     fn set_identify(&mut self, on: bool) {

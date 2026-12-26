@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! S32 FPGA-MCU SPI register map (mirrored in fpga/rtl/regs.vh).
 
 pub const REG_ID_MAGIC: u32 = 0x5333_3202;
@@ -39,6 +40,9 @@ pub const REG_CNT_TX_LOST_A: u16 = 0x0020;
 pub const REG_CNT_TX_LOST_B: u16 = 0x0021;
 pub const REG_CNT_CTRL_DROP: u16 = 0x0022;
 pub const REG_CNT_MISSES: u16 = 0x0023;
+pub const REG_RATE: u16 = 0x0024;
+
+pub const RATE_DBL: u32 = 1 << 0;
 
 pub const REG_TX_TABLE_BASE: u16 = 0x0100;
 pub const REG_RX_TABLE_BASE: u16 = 0x0180;

@@ -1,7 +1,11 @@
 fpga/build/
+aoip/build/
 mcu/build/
 mcu/target/
 *.key
 *_s32.bin
 *_plain.bin
 __pycache__/
+
+# Generated development images
+build/

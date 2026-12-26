@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! 4.5 MHz SPI1 master for MCU <-> FPGA communication (Mode 0, MSB first, /CS PC0).
 //! PC1 (MCU_PLL_nCS) stays high: CS2000-CP is configured exclusively by the FPGA.
 

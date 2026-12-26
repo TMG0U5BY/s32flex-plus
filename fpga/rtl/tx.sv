@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 // Per-PHY TX scheduler with:
 // - double-buffered 8-stream table + 40-slot per-stream ch_map + active_token,
 // - per-port TX gate and selectable beacon port (A or B),

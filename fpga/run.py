@@ -1,3 +1,4 @@
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 import hashlib
 import json
 import pathlib
@@ -44,7 +45,7 @@ def sim():
     )
     out = run(["vvp", str(vvp_out)], BUILD / "simulation.log")
     print(out)
-    assert "ALL 9 INTEGRATED FPGA TESTS PASSED" in out, "Simulation did not pass"
+    assert "ALL 10 INTEGRATED FPGA TESTS PASSED" in out, "Simulation did not pass"
 
 
 def synth():

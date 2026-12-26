@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! MCU <-> FPGA SPI register interface.
 
 use crate::regs::*;
@@ -143,6 +144,9 @@ pub trait FpgaPort {
     fn tx_send(&mut self, frame: &[u8], desc: TxDesc) -> bool;
     fn set_beacon(&mut self, cfg: BeaconCfg);
     fn set_nco_step(&mut self, step: u32);
+    fn set_sample_rate(&mut self, hz: u32);
+    fn hold_converters(&mut self) {}
+    fn release_converters(&mut self) {}
     fn read_meters(&mut self, out: &mut [u32; METER_SLOTS]);
     fn rx_fill_error(&mut self) -> Option<i32>;
     fn link_status(&mut self) -> LinkStatus;
@@ -389,6 +393,20 @@ impl<B: SpiBus> FpgaPort for RegFpga<B> {
 
     fn set_nco_step(&mut self, step: u32) {
         self.bus.write32(REG_NCO_STEP, step);
+    }
+
+    fn set_sample_rate(&mut self, hz: u32) {
+        // 88.2/96 kHz use the half sample period (512 PLL_OUT cycles/sample).
+        let dbl = (hz % 44_100 == 0 && hz >= 88_200) || hz >= 96_000;
+        self.bus.write32(REG_RATE, if dbl { RATE_DBL } else { 0 });
+    }
+
+    fn hold_converters(&mut self) {
+        self.set_ctrl(0, CTRL_CODEC_NRST);
+    }
+
+    fn release_converters(&mut self) {
+        self.set_ctrl(CTRL_CODEC_NRST, 0);
     }
 
     fn read_meters(&mut self, out: &mut [u32; METER_SLOTS]) {

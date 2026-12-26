@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! SoundGrid identity (`DSPro StageGrid 4000 v2`) wrapping `soundflex_devices::dspro`.
 
 use crate::fpga::NO_CHANNEL;
@@ -15,10 +16,14 @@ pub struct DsproS32 {
 }
 
 impl DsproS32 {
-    pub const fn new(mac: Mac) -> Self {
-        Self {
-            inner: DsProStageGrid::sg4000(mac),
-        }
+    pub fn new(mac: Mac) -> Self {
+        let mut inner = DsProStageGrid::sg4000(mac);
+        // S32Flex audio and converters support 48 kHz and its double rate only.
+        // Never advertise 44.1/88.2 kHz until their PLL/NCO path exists.
+        let hw = inner.hardware_profile_mut();
+        hw.caps.rates = [48_000, 96_000, 0, 0, 0, 0, 0, 0];
+        hw.caps.rate_count = 2;
+        Self { inner }
     }
 
     pub fn hardware_profile(&self) -> HardwareProfile {

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Startup: reset handler (assembly), 84-entry vector table and fault handlers.
 //!
 //! `Reset_Handler` runs before any Rust code, so `.data`/`.bss` are initialised in

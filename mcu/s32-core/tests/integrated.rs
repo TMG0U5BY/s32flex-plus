@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Host integration tests for `s32-core` driving `soundflex_protocol::node::NodeCore`.
 
 use s32_core::app::{Board, MuteState, S32App};
@@ -55,6 +56,7 @@ struct MockFpga {
     tick: u64,
     st: u32,
     nco: u32,
+    rate_hz: u32,
     mac: [u8; 6],
     mode: PortMode,
     links: LinkStatus,
@@ -78,6 +80,7 @@ impl MockFpga {
             tick: 1_000_000,
             st: 100,
             nco: NCO_STEP_NOMINAL,
+            rate_hz: 48_000,
             mac: [0; 6],
             mode: PortMode::SingleA,
             links: LinkStatus { a_up: true, b_up: false },
@@ -121,6 +124,7 @@ impl FpgaPort for MockFpga {
     }
     fn set_beacon(&mut self, cfg: BeaconCfg) { self.beacon = cfg; }
     fn set_nco_step(&mut self, step: u32) { self.nco = step; }
+    fn set_sample_rate(&mut self, hz: u32) { self.rate_hz = hz; }
     fn read_meters(&mut self, out: &mut [u32; METER_SLOTS]) { out.copy_from_slice(&self.meters); }
     fn rx_fill_error(&mut self) -> Option<i32> { None }
     fn link_status(&mut self) -> LinkStatus { self.links }
@@ -424,6 +428,63 @@ fn servo_single_rejam_and_internal_slew() {
     }
     assert_eq!(s.offset_q16(), 0);
     assert_eq!(s.step(), NCO_STEP_NOMINAL);
+}
+
+#[test]
+fn servo_96k_uses_half_sample_ticks_and_locks() {
+    let mut s = ClockServo::new();
+    assert_eq!(s.ticks_per_sample(), 1024);
+    s.enter_soe();
+    s.set_sample_rate(96_000);
+    assert_eq!(s.ticks_per_sample(), 512);
+    let mut tk = 1_000_000u64;
+    let mut st = 1_000u32;
+    assert_eq!(s.on_master_beacon(tk, st), BeaconOutcome::Referenced);
+    let mut stepped = 0u32;
+    for _ in 0..160 {
+        tk += TICKS_PER_100MS;
+        st = st.wrapping_add(9_600); // 100 ms at 96 kHz
+        match s.on_master_beacon(tk, st) {
+            BeaconOutcome::Step(_) => stepped += 1,
+            BeaconOutcome::Rejam | BeaconOutcome::Rejected => panic!("unexpected servo fault at 96 kHz"),
+            _ => {}
+        }
+    }
+    assert!(stepped > 0);
+    assert_eq!(s.mode(), ServoMode::Track);
+    assert!((s.step() as i64 - NCO_STEP_NOMINAL as i64).abs() < 100);
+    s.set_sample_rate(48_000);
+    assert_eq!(s.ticks_per_sample(), 1024);
+}
+
+#[test]
+fn identity_advertises_only_48k_and_96k() {
+    let id = DsproS32::new(OUR_MAC);
+    assert_eq!(id.hardware_profile().caps.active_rates(), &[48_000, 96_000]);
+}
+
+#[test]
+fn app_announce_master_96k_switches_hardware_rate_and_mutes() {
+    let mut app = S32App::new_const();
+    let mut fpga = MockFpga::new();
+    let mut board = MockBoard::new();
+    app.init(DsproS32::new(OUR_MAC), OUR_MAC, &mut fpga, &mut board);
+    assert_eq!(fpga.rate_hz, 48_000);
+    assert_eq!(app.sample_rate(), 48_000);
+
+    let mut cm_body = Vec::new();
+    cm_body.extend_from_slice(&OUR_MAC.0);
+    cm_body.extend_from_slice(&[1, 1]);
+    cm_body.extend_from_slice(&96_000u32.to_le_bytes());
+    cm_body.extend_from_slice(&0u32.to_le_bytes());
+    fpga.push_rx(Port::A, make_frame(CTRL_MAC, OUR_MAC, ctrl_hdr(SVC_CLOCK, SVC_VER_CLOCK, OP_CLOCK_ANNOUNCE_MASTER, 14), &cm_body));
+    app.poll(&mut fpga, &mut board);
+
+    assert!(app.node().is_clock_master());
+    assert_eq!(app.sample_rate(), 96_000);
+    assert_eq!(fpga.rate_hz, 96_000);
+    assert_eq!(board.mute, MuteState::Muted);
+    assert!(!fpga.st_loads.is_empty());
 }
 
 #[test]

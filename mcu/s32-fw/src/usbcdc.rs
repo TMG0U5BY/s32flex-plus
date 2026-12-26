@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! USB CDC-ACM diagnostic console (`stm32-usbd` + `usbd-serial`).
 //!
 //! Hardware facts for GD32F303 / STM32F103 on Behringer S32:

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! Link supervisor with IEEE 802.1AX-style broadcast loop probe.
 //!
 //! With both links up, port A broadcasts a short probe (local experimental EtherType

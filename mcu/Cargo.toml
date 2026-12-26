@@ -1,7 +1,8 @@
+# Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 # Behringer S32 (GD32F303) bare-metal MCU firmware workspace.
 [workspace]
 resolver = "2"
-members = ["s32-core", "s32-fw"]
+members = ["s32-core", "s32-fw", "s32-boot", "s32-loader"]
 # `cargo test` at the workspace root only builds the host-testable core; the
 # firmware crate is `no_main` and only builds for `thumbv7m-none-eabi`.
 default-members = ["s32-core"]

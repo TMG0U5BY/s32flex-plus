@@ -1,3 +1,4 @@
+// Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
 //! S32 native `+21 dBu` EIN-aware hybrid gain mapping (Q4.20 digital trim).
 
 include!(concat!(env!("OUT_DIR"), "/trim_lut.rs"));
