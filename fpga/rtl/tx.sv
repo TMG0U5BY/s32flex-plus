@@ -38,7 +38,7 @@ module tx_port #(parameter PORT = 0)(
  output reg [31:0] frames
 );
  initial begin ctrl_done = 0; tx = 0; lost = 0; frames = 0; end
- `include "common.vh"
+ `include "common.h"
 
  reg [31:0] desc[0:15], dst_hi[0:15], dst_id[0:15];
  reg [31:0] due[0:7];

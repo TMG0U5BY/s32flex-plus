@@ -116,7 +116,7 @@ Both bitstreams fit in 1 MB, aligned to 4 KB sectors:
 
 - Loader target size is 8 KB; the slot allows up to 16 KB.
 - SoundGrid and AoIP images are relinked to their slot base. Each app sets
-  `SCB->VTOR` to its own base before it enables interrupts. `link.x` takes the slot
+  `SCB->VTOR` to its own base before it enables interrupts. `link.ld` takes the slot
   base and size as build parameters.
 - Loader jump: disable interrupts, set `VTOR` to the slot base, set `MSP` from slot
   word 0, branch to slot word 1. The loader keeps the reset clock (HSI 8 MHz) and

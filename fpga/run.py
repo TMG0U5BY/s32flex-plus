@@ -49,10 +49,10 @@ def sim():
 
 
 def synth():
-    run(["yosys", "-s", "synth.ys"], BUILD / "yosys.log")
+    run(["yosys", "-s", "synth.txt"], BUILD / "yosys.log")
     # Resolve CLKNET alias in LPF (matching nextpnr net name for clk_50MHz)
     top_json = json.loads((BUILD / "top.json").read_text(encoding="utf-8"))
-    lpf_raw = (ROOT / "board.lpf").read_text(encoding="utf-8")
+    lpf_raw = (ROOT / "board.txt").read_text(encoding="utf-8")
     # Locate the net connected to clocks.CLKOS (50 MHz)
     clk50_net = "clocks.clkout1"
     resolved = re.sub(r'CLKNET\s+"[^"]+"', f'CLKNET "{clk50_net}"', lpf_raw)

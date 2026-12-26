@@ -1,5 +1,5 @@
 // Copyright (c) 2026 xiaoyu and the S32Flex+ contributors
-//! S32 FPGA-MCU SPI register map (mirrored in fpga/rtl/regs.vh).
+//! S32 FPGA-MCU SPI register map (mirrored in fpga/rtl/regs.h).
 
 pub const REG_ID_MAGIC: u32 = 0x5333_3202;
 

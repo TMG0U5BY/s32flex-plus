@@ -45,8 +45,8 @@ module IDDRX1F(input SCLK, input RST, input D, output reg Q0, output reg Q1);
 endmodule
 
 module tb_integrated;
- `include "regs.vh"
- `include "common.vh"
+ `include "regs.h"
+ `include "common.h"
 
  reg fpgaclk = 0;
  reg pll_out = 0;

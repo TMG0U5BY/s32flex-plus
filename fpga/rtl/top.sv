@@ -72,7 +72,7 @@ module top(
  output aes50b_clk2_tx_en_out,
  output aes50b_clk2_tx_out
 );
- `include "regs.vh"
+ `include "regs.h"
 
  wire clk_50MHz, sys, lock, done;
  wire clk = clk_50MHz;

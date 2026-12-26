@@ -16,7 +16,7 @@ module ingress(
  output reg [31:0] drops
 );
  initial begin bad = 0; drops = 0; end
- `include "common.vh"
+ `include "common.h"
 
  reg [7:0] ram[0:4095];
  reg [7:0] q = 0;
@@ -130,7 +130,7 @@ module receiver(
   fill_valid = 0; fill_err = 0;
   rejected = 0; accepted = 0; ctrl_drops = 0;
  end
- `include "common.vh"
+ `include "common.h"
 
  // Double-buffered stream descriptors (bank 0 / bank 1, 8 streams each)
  reg [31:0] desc[0:15], src_hi[0:15], src_id[0:15];
