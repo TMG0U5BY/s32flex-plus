@@ -14,8 +14,9 @@ Status (2026-12-26): S32Flex+ is one all-in-one firmware set for **SoundGrid** a
 **AoIP**, with support for **48 kHz and 96 kHz**. The loader, both MCU slots and both
 bitstream records are written on the owner's S32. The loader swaps the bitstream areas
 in both directions and boots both modes. SoundGrid 48/96 kHz audio and AoIP channel 1
-loopback at 48 and 96 kHz passed. Both modes are functional. Swap timing and power-loss
-recovery are not measured (section 11).
+loopback at 48 and 96 kHz passed. Both modes are functional. The rebuilt AoIP MCU with
+the `AoIP mode` label was flashed and passed AoIP channel 1 loopback at 48 and 96 kHz.
+Swap timing and power-loss recovery are not measured (section 11).
 
 ## 1. Can the MCU configure the ECP5 directly from a stored offset?
 
@@ -271,6 +272,34 @@ python3 tools/multiboot_install.py --dry-run --key tools/s32_mcu_xorkey.bin
   both modes are functional.
 - Not measured: swap time. Not tested: power loss during a swap.
 
+### 2026-12-26: AoIP label rebuild flash and 48/96 kHz loopback
+
+- Flashed only the rebuilt AoIP MCU slot (blocks 58..80, 47,104 B) with
+  `tools/s32flash.py ... flash build/aoip_slot_mcubin.bin --first-block 58 --no-go
+  --key tools/s32_mcu_xorkey.bin --tag "S32 "`. All 23/23 blocks wrote OK in 2.0 s.
+  SHA256 `7e8f4b17f3228e96cf41fce9f4c566f9d8682644b4bc9c5d32b7e81ded73ce31`. The
+  loader, SoundGrid images and AoIP bitstream were unchanged.
+- Booted AoIP by holding Mute All at power-on; port A LED was red. The S32 web page
+  `/s` reported `label: "AoIP mode"`.
+- 48 kHz run: S32 rate 48000 Hz, PLL 48000 Hz, converter cell `[127, 128]`. S32 RX01
+  was subscribed to `01@313-Macbook`. With a 1 kHz tone at -14 dBFS on DVS output 1:
+  - S32 input 1 meter: -14 dB. S32 output 1 meter: -14 dB on each sample.
+  - DVS input 1 capture: RMS 0.150139, peak 0.211904, 1 kHz amplitude 0.212329
+    (-13.46 dBFS).
+  - S32 RX state `[3, 0, ...]`, `damaged = 0`, `gaps = 0`.
+- 96 kHz run: S32 set to 96000 Hz, PLL 96000 Hz, converter cell `[127, 128]`; DVS
+  device 0 set to 96 kHz. Same 1 kHz tone at -14 dBFS on DVS output 1:
+  - S32 input 1 meter: -14 dB. S32 output 1 meter: -14 dB on each sample.
+  - DVS input 1 capture: RMS 0.150127, peak 0.212279, 1 kHz amplitude 0.2123
+    (-13.46 dBFS).
+  - S32 RX state `[3, 0, ...]`, `damaged = 0`, `gaps = 0`.
+- After the tone stopped in each run, S32 input 1 and output 1 returned to -94 dB.
+  The tone was stopped. DVS was left running with the channel 1 routes in place.
+  S32 and DVS were returned to 48 kHz after the test. 48 V stayed off and outputs
+  stayed disconnected.
+- AoIP channel 1 was checked at 48 and 96 kHz with the rebuilt label image. Other
+  AoIP channels and other rates are not checked yet.
+
 ## 9. Host-tested code and checks
 
 - `mcu/s32-boot`: layout, image checks, CRC, sector swap and `select_mode`. No config
@@ -298,9 +327,9 @@ python3 tools/multiboot_install.py --dry-run --key tools/s32_mcu_xorkey.bin
 | AoIP MCU | `build/aoip_slot_mcubin.bin` | 47,104 B | `7e8f4b17f3228e96cf41fce9f4c566f9d8682644b4bc9c5d32b7e81ded73ce31` |
 | AoIP bitstream | `aoip/build/top.bit` | 267,195 B | `a5ddeda226a7c81e32eb2640a1ea2b65d03e118afb0e7d49403341b5fdb310c9` |
 
-The AoIP MCU label changed from the old mode word to `AoIP mode`; the hardware test
-below used the earlier build with the same audio code. The loader, SoundGrid MCU and
-SoundGrid bitstream are unchanged. The AoIP bitstream is unchanged.
+The AoIP MCU label is `AoIP mode`. The rebuilt image was flashed and tested in
+section 8. The loader, SoundGrid MCU and SoundGrid bitstream are unchanged. The AoIP
+bitstream is unchanged.
 
 Image headers:
 
@@ -313,14 +342,16 @@ Image headers:
 
 ## 11. Multiboot hardware test status (owner approval required for flash writes)
 
-Fresh approval is required before any flash write with exact image hashes. No new
-flash was done for the tests below.
+Fresh approval is required before any flash write with exact image hashes. The
+rebuilt AoIP MCU flash and the tests below were approved and done on the owner's S32
+(section 8).
 
 Done:
 
 - SoundGrid boot and 48/96 kHz audio (section 8).
 - Power-on with Mute All held: the loader swapped the 154 sectors and booted AoIP.
-- AoIP at 96 and 48 kHz: channel 1 input/output loopback passed.
+- AoIP at 96 and 48 kHz: channel 1 input/output loopback passed with the rebuilt
+  `AoIP mode` label image.
 - Swap back to SoundGrid works (owner check). Both modes are functional.
 
 Still open:

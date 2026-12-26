@@ -27,8 +27,9 @@ Tested on one S32 unit:
 
 - SoundGrid 48 kHz and 96 kHz loopback passed. All 32 inputs were checked at both
   rates for 48 V control.
-- AoIP channel 1 loopback passed at 48 kHz and 96 kHz, with clean meters and no
-  damaged packets. Other AoIP channels and rates are not tested.
+- AoIP channel 1 loopback passed at 48 kHz and 96 kHz with the rebuilt `AoIP mode`
+  label image, with clean meters and no damaged packets. Other AoIP channels and
+  rates are not tested.
 - The loader swapped the bitstream areas in both directions and booted both modes.
 - 48 V stayed off and inputs 17-32 stayed at relay step 0 (-3 dB).
 
